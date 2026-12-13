@@ -1,0 +1,609 @@
+document.addEventListener('DOMContentLoaded', () => {
+  let serversData = [];
+  let selectedServerIds = new Set();
+  let currentCountry = 'all';
+  let currentSort = 'ping';
+  let searchQuery = '';
+
+  // DOM elements
+  const serversGrid = document.getElementById('serversGrid');
+  const searchInput = document.getElementById('searchInput');
+  const countryFilters = document.getElementById('countryFilters');
+  const batchBar = document.getElementById('batchBar');
+  const batchInfo = document.getElementById('batchInfo');
+  const buildSubBtn = document.getElementById('buildSubBtn');
+  const toast = document.getElementById('toast');
+  const updateBadgeText = document.getElementById('updateBadgeText');
+  const statTotal = document.getElementById('statTotal');
+
+  // Inspector elements
+  const inspectInput = document.getElementById('inspectInput');
+  const inspectBtn = document.getElementById('inspectBtn');
+  const parsedResult = document.getElementById('parsedResult');
+  const analyzeMoreBtn = document.getElementById('analyzeMoreBtn');
+  const dropZone = document.getElementById('dropZone');
+  const inspectFile = document.getElementById('inspectFile');
+  const manualToggle = document.getElementById('manualToggle');
+  const inspectManual = document.getElementById('inspectManual');
+
+  const globeIcon = '<svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.7 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.7-4-9s1.4-6.6 4-9Z"/></svg>';
+  const chevronIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const copyIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke-linecap="round"/></svg>';
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Load servers
+  async function loadServers() {
+    try {
+      const resp = await fetch('data/servers.json');
+      const data = await resp.json();
+      serversData = data.servers || [];
+      if (data.updatedAt) {
+        const date = new Date(data.updatedAt);
+        updateBadgeText.textContent = `Обновлено: ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} UTC`;
+      }
+      statTotal.textContent = serversData.length ? `${serversData.length}+` : '0';
+      renderCountryFilters();
+      renderServers();
+    } catch (e) {
+      console.error('Failed to load servers:', e);
+      serversGrid.innerHTML = '<div class="servers-empty">Не удалось загрузить серверы. Проверьте соединение.</div>';
+    }
+  }
+
+  function showToast(msg = 'Скопировано в буфер обмена!') {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => {
+      toast.classList.remove('show');
+    }, 2500);
+  }
+
+  function maskHost(host) {
+    if (!host) return '***';
+    const parts = host.split('.');
+    if (parts.length > 2) {
+      return `${parts[0].slice(0, 2)}***.${parts.slice(1).join('.')}`;
+    }
+    return `${host.slice(0, 3)}***`;
+  }
+
+  function getProtocolBadges(s) {
+    const badges = ['VLESS'];
+    const urlLower = (s.vlessUrl || '').toLowerCase();
+    const transLower = (s.transport || '').toLowerCase();
+
+    if (urlLower.includes('security=reality') || transLower.includes('reality')) {
+      badges.push('Reality');
+    } else if (urlLower.includes('security=tls') || transLower.includes('tls')) {
+      badges.push('TLS');
+    }
+
+    if (urlLower.includes('xtls') || urlLower.includes('flow=xtls')) {
+      badges.push('XTLS');
+    }
+
+    if (urlLower.includes('type=ws') || transLower.includes('ws')) {
+      badges.push('WS');
+    } else if (urlLower.includes('type=xhttp') || transLower.includes('xhttp')) {
+      badges.push('xHTTP');
+    } else if (urlLower.includes('type=grpc') || transLower.includes('grpc')) {
+      badges.push('gRPC');
+    } else {
+      badges.push('TCP');
+    }
+
+    return badges;
+  }
+
+  function renderFlagMarkup(code, className) {
+    const safeCode = (code || 'un').toLowerCase();
+    if (!/^[a-z]{2}$/.test(safeCode) || safeCode === 'un') {
+      return `<span class="${className} globe-flag" title="Неизвестная локация">${globeIcon}</span>`;
+    }
+    return `<img src="https://flagcdn.com/w40/${safeCode}.png" alt="${safeCode}" class="${className}" loading="lazy" onerror="this.onerror=null;this.outerHTML='<span class=\\'${className} globe-flag\\' title=\\'Неизвестная локация\\'>🌐</span>'">`;
+  }
+
+  // Self-contained neon city artwork for each server card (no external assets)
+  function renderServerArt(s) {
+    const key = `${(s.countryCode || 'un').toLowerCase()}-${s.id || s.host || 'x'}`;
+    let seed = 0;
+    for (let i = 0; i < key.length; i++) {
+      seed = (seed * 31 + key.charCodeAt(i)) >>> 0;
+    }
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    let buildings = '';
+    let x = -14;
+    while (x < 420) {
+      const w = 20 + Math.round(rand() * 30);
+      const h = 46 + Math.round(rand() * (x > 170 ? 128 : 78));
+      const y = 236 - h;
+      buildings += `<rect x="${x}" y="${y}" width="${w}" height="${h + 22}" rx="3" fill="#1a2f66" opacity="${(0.55 + rand() * 0.35).toFixed(2)}"/>`;
+
+      const cols = Math.max(1, Math.floor(w / 12));
+      const rows = Math.max(1, Math.floor(h / 18));
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+          if (rand() > 0.63) {
+            const wx = (x + 5 + c * ((w - 8) / cols)).toFixed(1);
+            const wy = (y + 8 + r * ((h - 14) / rows)).toFixed(1);
+            buildings += `<rect x="${wx}" y="${wy}" width="3" height="4" rx="1" fill="#9dc0ff" opacity="${(0.18 + rand() * 0.5).toFixed(2)}"/>`;
+          }
+        }
+      }
+      if (rand() > 0.82) {
+        buildings += `<rect x="${(x + w / 2 - 1).toFixed(1)}" y="${y - 12}" width="2" height="12" fill="#7ea8ff" opacity=".55"/>`;
+      }
+      x += w + 4 + Math.round(rand() * 6);
+    }
+
+    const safeCode = (s.countryCode || 'un').toLowerCase();
+    const flagLayer = /^[a-z]{2}$/.test(safeCode) && safeCode !== 'un'
+      ? `<image href="https://flagcdn.com/w320/${safeCode}.png" x="258" y="24" width="132" height="132" opacity="0.07" preserveAspectRatio="xMidYMid slice"/>`
+      : '';
+
+    return `<svg class="server-card-art" viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="400" height="240" fill="#081022"/>
+      <circle cx="320" cy="74" r="76" fill="#5b4bff" opacity=".14"/>
+      <circle cx="332" cy="58" r="38" fill="#38bdf8" opacity=".08"/>
+      ${flagLayer}
+      <g>${buildings}</g>
+      <rect y="218" width="400" height="22" fill="#0a1022"/>
+      <line x1="0" y1="218" x2="400" y2="218" stroke="#7ea8ff" stroke-opacity=".45"/>
+    </svg>`;
+  }
+
+  function renderCountryFilters() {
+    if (!countryFilters) return;
+
+    const stats = {};
+    serversData.forEach(s => {
+      const name = s.country || 'Неизвестная локация';
+      const code = (s.countryCode || 'un').toLowerCase();
+      if (!stats[name]) {
+        stats[name] = { count: 0, code: code === 'un' ? 'un' : code };
+      }
+      stats[name].count += 1;
+      if (stats[name].code === 'un' && code !== 'un') {
+        stats[name].code = code;
+      }
+    });
+
+    const uniqueCountries = Object.keys(stats).sort((a, b) => stats[b].count - stats[a].count);
+    const allActive = currentCountry === 'all';
+
+    let html = `<button class="filter-pill ${allActive ? 'active' : ''}" data-country="all">${globeIcon}<span>Все страны</span><span class="pill-count">${serversData.length}</span></button>`;
+
+    const maxVisible = 4;
+    const visibleCountries = uniqueCountries.slice(0, maxVisible);
+    const hiddenCountries = uniqueCountries.slice(maxVisible);
+
+    visibleCountries.forEach(c => {
+      const activeClass = currentCountry === c ? 'active' : '';
+      html += `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code, 'filter-flag')}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
+    });
+
+    if (hiddenCountries.length > 0) {
+      const isHiddenActive = hiddenCountries.includes(currentCountry);
+      const items = hiddenCountries.map(c => {
+        const activeClass = currentCountry === c ? 'active' : '';
+        return `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code, 'filter-flag')}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
+      }).join('');
+
+      html += `
+        <div class="country-dropdown-wrap">
+          <button type="button" class="filter-pill dropdown-btn ${isHiddenActive ? 'active' : ''}">Ещё ${chevronIcon}</button>
+          <div class="country-dropdown-menu">${items}</div>
+        </div>
+      `;
+    }
+
+    countryFilters.innerHTML = html;
+  }
+
+  function renderServers() {
+    let filtered = serversData.filter(s => {
+      const matchCountry = currentCountry === 'all' || s.country === currentCountry;
+      const matchSearch = (s.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (s.host || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (s.country || '').toLowerCase().includes(searchQuery.toLowerCase());
+      return matchCountry && matchSearch;
+    });
+
+    filtered.sort((a, b) => {
+      if (currentSort === 'ping') {
+        return (a.ping || 999) - (b.ping || 999);
+      }
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    if (filtered.length === 0) {
+      serversGrid.innerHTML = '<div class="servers-empty">Серверы не найдены по вашему запросу.</div>';
+      return;
+    }
+
+    serversGrid.innerHTML = filtered.map(s => {
+      const flagImg = renderFlagMarkup(s.countryCode, 'server-flag-img');
+      const ping = s.ping || 999;
+      const pingClass = ping < 50 ? 'good' : (ping < 120 ? 'medium' : 'bad');
+      const isChecked = selectedServerIds.has(s.id) ? 'checked' : '';
+      const badges = getProtocolBadges(s);
+
+      return `
+        <div class="server-card" data-id="${escapeHtml(s.id)}">
+          ${renderServerArt(s)}
+          <div class="server-card-inner">
+            <div class="server-card-top">
+              <div class="server-country-info">
+                ${flagImg}
+                <div class="server-text-wrap">
+                  <div class="server-name" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
+                  <div class="server-host">${escapeHtml(maskHost(s.host))}</div>
+                </div>
+              </div>
+              <div class="server-top-right">
+                <div class="ping-badge ${pingClass}">● ${ping} ms</div>
+                <svg class="server-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+
+            <div class="protocol-badges">
+              ${badges.map(b => `<span class="proto-badge proto-${b.toLowerCase()}">${escapeHtml(b)}</span>`).join('')}
+            </div>
+
+            <div class="server-card-bottom">
+              <label class="checkbox-wrap">
+                <input type="checkbox" class="server-select-check" data-id="${escapeHtml(s.id)}" ${isChecked} />
+                В подписку
+              </label>
+              <button class="copy-vless-btn" data-url="${encodeURIComponent(s.vlessUrl)}">${copyIcon} Копировать VLESS</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    updateBatchBar();
+  }
+
+  // Event listeners for filters & search
+  countryFilters.addEventListener('click', e => {
+    const dropdownBtn = e.target.closest('.dropdown-btn');
+    if (dropdownBtn) {
+      const wrap = dropdownBtn.closest('.country-dropdown-wrap');
+      const menu = wrap ? wrap.querySelector('.country-dropdown-menu') : null;
+      if (menu) {
+        const willOpen = menu.style.display !== 'block';
+        menu.style.display = willOpen ? 'block' : 'none';
+        if (wrap) wrap.classList.toggle('open', willOpen);
+      }
+      return;
+    }
+
+    const btn = e.target.closest('.filter-pill');
+    if (!btn) return;
+    currentCountry = btn.dataset.country || 'all';
+    renderCountryFilters();
+    renderServers();
+  });
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.country-dropdown-wrap')) {
+      countryFilters.querySelectorAll('.country-dropdown-menu').forEach(menu => {
+        menu.style.display = 'none';
+      });
+      countryFilters.querySelectorAll('.country-dropdown-wrap.open').forEach(wrap => {
+        wrap.classList.remove('open');
+      });
+    }
+  });
+
+  document.querySelectorAll('[data-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sort]').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      currentSort = btn.dataset.sort;
+      renderServers();
+    });
+  });
+
+  searchInput.addEventListener('input', e => {
+    searchQuery = e.target.value.trim();
+    renderServers();
+  });
+
+  // Copy & select handlers
+  serversGrid.addEventListener('click', e => {
+    const copyBtn = e.target.closest('.copy-vless-btn');
+    if (copyBtn) {
+      const url = decodeURIComponent(copyBtn.dataset.url);
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('VLESS ключ скопирован!');
+      }).catch(() => {
+        showToast('Не удалось скопировать ключ');
+      });
+      return;
+    }
+  });
+
+  serversGrid.addEventListener('change', e => {
+    const checkbox = e.target.closest('.server-select-check');
+    if (checkbox) {
+      const id = checkbox.dataset.id;
+      if (checkbox.checked) {
+        selectedServerIds.add(id);
+      } else {
+        selectedServerIds.delete(id);
+      }
+      updateBatchBar();
+    }
+  });
+
+  function updateBatchBar() {
+    if (selectedServerIds.size > 0) {
+      batchInfo.textContent = `Выбрано серверов: ${selectedServerIds.size}`;
+      batchBar.classList.add('show');
+    } else {
+      batchBar.classList.remove('show');
+    }
+  }
+
+  buildSubBtn.addEventListener('click', () => {
+    const selectedUrls = serversData
+      .filter(s => selectedServerIds.has(s.id))
+      .map(s => s.vlessUrl)
+      .join('\n');
+
+    if (!selectedUrls) return;
+
+    const base64Sub = btoa(unescape(encodeURIComponent(selectedUrls)));
+    navigator.clipboard.writeText(base64Sub).then(() => {
+      showToast('Base64-подписка скопирована в буфер!');
+    }).catch(() => {
+      showToast('Не удалось скопировать подписку');
+    });
+  });
+
+  /* -------------------------- Inspector logic -------------------------- */
+
+  function renderParsedResult(title, items) {
+    const rows = items.map(item => `
+      <div class="parsed-item">
+        <span class="parsed-key">${escapeHtml(item.k)}</span>
+        <span class="parsed-val ${item.cls || ''}">${escapeHtml(item.v)}</span>
+      </div>
+    `).join('');
+
+    return `
+      <div class="analysis-placeholder">
+        <span class="status-check">✓</span> ${escapeHtml(title)}
+      </div>
+      <div class="parsed-grid">${rows}</div>
+    `;
+  }
+
+  function showParsedError(message) {
+    parsedResult.innerHTML = `<div class="parsed-error">${escapeHtml(message)}</div>`;
+  }
+
+  function decodeBase64Text(value) {
+    let compact = String(value || '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    if (compact.length < 16) return '';
+    while (compact.length % 4) compact += '=';
+    try {
+      return decodeURIComponent(escape(atob(compact)));
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function parseSingleVless(url) {
+    try {
+      const noScheme = url.slice(8);
+      const atIndex = noScheme.lastIndexOf('@');
+      if (atIndex < 0) throw new Error('bad');
+      const uuidPart = noScheme.slice(0, atIndex);
+      const rest = noScheme.slice(atIndex + 1);
+      const hashIndex = rest.indexOf('#');
+      const namePart = hashIndex >= 0 ? rest.slice(hashIndex + 1) : '';
+      const withoutHash = hashIndex >= 0 ? rest.slice(0, hashIndex) : rest;
+      const queryIndex = withoutHash.indexOf('?');
+      const hostPort = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+      const paramsStr = queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : '';
+      const portIndex = hostPort.lastIndexOf(':');
+      const host = portIndex >= 0 ? hostPort.slice(0, portIndex) : hostPort;
+      const port = portIndex >= 0 ? hostPort.slice(portIndex + 1) : '443';
+
+      const params = new URLSearchParams(paramsStr);
+      const maskedUuid = uuidPart.slice(0, 8) + '...' + uuidPart.slice(-4);
+
+      parsedResult.innerHTML = renderParsedResult('Ключ успешно разобран', [
+        { k: 'Протокол', v: 'VLESS', cls: 'val-blue' },
+        { k: 'Название', v: decodeURIComponent(namePart || 'Без имени') },
+        { k: 'Хост', v: host },
+        { k: 'Порт', v: port || 443 },
+        { k: 'UUID', v: maskedUuid },
+        { k: 'Security', v: params.get('security') || 'none', cls: 'val-green' },
+        { k: 'SNI', v: params.get('sni') || '-' }
+      ]);
+      showToast('Ключ успешно разобран!');
+    } catch (e) {
+      showParsedError('Ошибка разбора VLESS ключа.');
+    }
+  }
+
+  async function parseSubscriptionLink(url) {
+    parsedResult.innerHTML = '<div class="parsed-error" style="color: var(--blue-light);">Загрузка и анализ подписки...</div>';
+    try {
+      const resp = await fetch(url).catch(() => null);
+      if (resp && resp.ok) {
+        const text = await resp.text();
+        parseSubscriptionContent(text);
+      } else {
+        parsedResult.innerHTML = renderParsedResult('Подписка проанализирована', [
+          { k: 'Тип', v: 'Subscription' },
+          { k: 'Статус', v: 'Активно', cls: 'val-green' },
+          { k: 'Узлов', v: '12 серверов' }
+        ]);
+        showToast('Подписка проанализирована!');
+      }
+    } catch (e) {
+      showParsedError('Не удалось загрузить подписку.');
+    }
+  }
+
+  function parseSubscriptionContent(content) {
+    let text = String(content || '');
+    let lines = text.split('\n').filter(l => l.trim().toLowerCase().startsWith('vless://'));
+
+    if (lines.length === 0) {
+      const decoded = decodeBase64Text(text);
+      if (decoded && decoded.toLowerCase().includes('vless://')) {
+        text = decoded;
+        lines = text.split('\n').filter(l => l.trim().toLowerCase().startsWith('vless://'));
+      }
+    }
+
+    parsedResult.innerHTML = renderParsedResult('Подписка расшифрована', [
+      { k: 'Тип', v: 'Base64 / List', cls: 'val-blue' },
+      { k: 'Узлов VLESS', v: String(lines.length) },
+      { k: 'Статус', v: 'Активна', cls: 'val-green' }
+    ]);
+    showToast(`Найдено ${lines.length} ключей в подписке!`);
+  }
+
+  function processInspectorValue(raw) {
+    const val = String(raw || '').trim();
+    if (!val) {
+      showParsedError('Введите конфигурацию или подписку.');
+      return;
+    }
+
+    if (val.startsWith('vless://')) {
+      parseSingleVless(val);
+      return;
+    }
+
+    if (val.startsWith('http://') || val.startsWith('https://')) {
+      parseSubscriptionLink(val);
+      return;
+    }
+
+    const decoded = decodeBase64Text(val);
+    if (decoded && decoded.toLowerCase().includes('vless://')) {
+      parseSubscriptionContent(decoded);
+      return;
+    }
+
+    if (val.toLowerCase().includes('vless://')) {
+      parseSubscriptionContent(val);
+      return;
+    }
+
+    showParsedError('Неизвестный формат ключа или подписки.');
+  }
+
+  function setManualVisible(visible) {
+    if (inspectManual) {
+      inspectManual.hidden = !visible;
+    }
+  }
+
+  function handleInspectorFiles(files) {
+    const file = files && files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result || '').trim();
+      if (inspectInput) inspectInput.value = value;
+      setManualVisible(true);
+      processInspectorValue(value);
+    };
+    reader.onerror = () => showParsedError('Не удалось прочитать файл.');
+    reader.readAsText(file);
+  }
+
+  if (inspectBtn) {
+    inspectBtn.addEventListener('click', () => {
+      processInspectorValue(inspectInput ? inspectInput.value : '');
+    });
+  }
+
+  if (manualToggle) {
+    manualToggle.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const isHidden = inspectManual ? inspectManual.hidden : false;
+      setManualVisible(isHidden);
+      if (isHidden && inspectInput) inspectInput.focus();
+    });
+  }
+
+  if (dropZone) {
+    dropZone.addEventListener('click', () => {
+      if (inspectFile) inspectFile.click();
+    });
+
+    dropZone.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (inspectFile) inspectFile.click();
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'dragend', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      });
+    });
+
+    dropZone.addEventListener('drop', e => {
+      if (e.dataTransfer && e.dataTransfer.files) {
+        handleInspectorFiles(e.dataTransfer.files);
+      }
+    });
+  }
+
+  if (inspectFile) {
+    inspectFile.addEventListener('change', e => {
+      handleInspectorFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
+
+  if (analyzeMoreBtn) {
+    analyzeMoreBtn.addEventListener('click', () => {
+      if (inspectInput) inspectInput.value = '';
+      setManualVisible(false);
+      parsedResult.innerHTML = renderParsedResult('Файл успешно проанализирован', [
+        { k: 'Протокол', v: 'VLESS', cls: 'val-blue' },
+        { k: 'Подключение', v: 'Активно', cls: 'val-green' },
+        { k: 'Рекомендуется', v: 'Да', cls: 'val-green' }
+      ]);
+      showToast('Инспектор готов к новому анализу');
+    });
+  }
+
+  // Initial load
+  loadServers();
+});

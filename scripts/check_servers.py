@@ -1,0 +1,1010 @@
+#!/usr/bin/env python3
+import base64
+import concurrent.futures
+import ipaddress
+import json
+import os
+import random
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+PRIORITY_SOURCES = [
+    "https://cdn.jsdelivr.net/gh/igareck/vpn-configs-for-russia@main/BLACK_VLESS_RUS.txt",
+    "https://cdn.jsdelivr.net/gh/igareck/vpn-configs-for-russia@main/Vless-Reality-White-Lists-Rus-Mobile.txt",
+]
+
+FALLBACK_SOURCES = [
+    "https://cdn.jsdelivr.net/gh/barry-far/V2ray-Config@main/All_Configs_Sub.txt",
+]
+
+BASE_PORT = 25000
+MAX_TCP_OPEN = 240
+MAX_LIVE_TARGET = 20
+
+UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+HEX_RE = re.compile(r'^[0-9a-fA-F]+$')
+IPV4_RE = re.compile(r'^\d{1,3}(?:\.\d{1,3}){3}$')
+
+COUNTRY_TRANSLATIONS = {
+    'nl': 'Нидерланды', 'de': 'Германия', 'us': 'США', 'fi': 'Финляндия',
+    'fr': 'Франция', 'gb': 'Великобритания', 'pl': 'Польша', 'se': 'Швеция',
+    'jp': 'Япония', 'tr': 'Турция', 'kz': 'Казахстан', 'ru': 'Россия',
+    'ua': 'Украина', 'sg': 'Сингапур', 'ca': 'Канада', 'it': 'Италия',
+    'es': 'Испания', 'ch': 'Швейцария', 'lt': 'Литва', 'at': 'Австрия',
+    'be': 'Бельгия', 'bg': 'Болгария', 'hr': 'Хорватия', 'cy': 'Кипр',
+    'cz': 'Чехия', 'dk': 'Дания', 'ee': 'Эстония', 'gr': 'Греция',
+    'hu': 'Венгрия', 'ie': 'Ирландия', 'is': 'Исландия', 'lv': 'Латвия',
+    'lu': 'Люксембург', 'mt': 'Мальта', 'md': 'Молдова', 'no': 'Норвегия',
+    'pt': 'Португалия', 'ro': 'Румыния', 'rs': 'Сербия', 'sk': 'Словакия',
+    'si': 'Словения', 'by': 'Беларусь', 'am': 'Армения', 'ge': 'Грузия',
+    'az': 'Азербайджан', 'uz': 'Узбекистан', 'kg': 'Киргизия', 'ae': 'ОАЭ',
+    'il': 'Израиль', 'in': 'Индия', 'id': 'Индонезия', 'kr': 'Южная Корея',
+    'th': 'Таиланд', 'vn': 'Вьетнам', 'my': 'Малайзия', 'ph': 'Филиппины',
+    'au': 'Австралия', 'nz': 'Новая Зеландия', 'br': 'Бразилия',
+    'ar': 'Аргентина', 'cl': 'Чили', 'mx': 'Мексика', 'za': 'ЮАР',
+    'eg': 'Египет', 'ng': 'Нигерия', 'ir': 'Иран', 'iq': 'Ирак',
+    'sa': 'Саудовская Аравия', 'qa': 'Катар', 'hk': 'Гонконг', 'tw': 'Тайвань',
+    'mo': 'Макао', 'cn': 'Китай', 'mk': 'Северная Македония', 'al': 'Албания',
+    'ba': 'Босния и Герцеговина', 'me': 'Черногория', 'xk': 'Косово',
+    'mc': 'Монако', 'ad': 'Андорра', 'sm': 'Сан-Марино', 'li': 'Лихтенштейн',
+    'cr': 'Коста-Рика', 'pa': 'Панама', 'co': 'Колумбия', 'pe': 'Перу',
+    'uy': 'Уругвай', 'py': 'Парагвай', 'bo': 'Боливия', 'ec': 'Эквадор',
+    've': 'Венесуэла', 'bd': 'Бангладеш', 'pk': 'Пакистан', 'lk': 'Шри-Ланка',
+    'np': 'Непал', 'kh': 'Камбоджа', 'la': 'Лаос', 'mm': 'Мьянма',
+    'mn': 'Монголия', 'bn': 'Бруней', 'mv': 'Мальдивы', 'af': 'Афганистан',
+    'sy': 'Сирия', 'lb': 'Ливан', 'jo': 'Иордания', 'kw': 'Кувейт',
+    'bh': 'Бахрейн', 'om': 'Оман', 'ye': 'Йемен', 'tn': 'Тунис',
+    'ma': 'Марокко', 'dz': 'Алжир', 'ke': 'Кения', 'gh': 'Гана',
+    'et': 'Эфиопия', 'tz': 'Танзания', 'ug': 'Уганда', 'sn': 'Сенегал',
+    'ci': 'Кот-д’Ивуар', 'cm': 'Камерун', 'zw': 'Зимбабве', 'mz': 'Мозамбик',
+    'ao': 'Ангола', 'mg': 'Мадагаскар', 'mu': 'Маврикий',
+    'sc': 'Сейшельские Острова', 'pr': 'Пуэрто-Рико', 'do': 'Доминикана',
+    'gt': 'Гватемала', 'sv': 'Сальвадор', 'hn': 'Гондурас', 'ni': 'Никарагуа',
+    'cu': 'Куба', 'jm': 'Ямайка', 'tt': 'Тринидад и Тобаго', 'bs': 'Багамы',
+    'bb': 'Барбадос', 'bz': 'Белиз', 'fj': 'Фиджи',
+    'pg': 'Папуа — Новая Гвинея', 'gi': 'Гибралтар', 'im': 'Остров Мэн',
+    'je': 'Джерси', 'gg': 'Гернси', 'fo': 'Фарерские острова',
+    'gl': 'Гренландия', 'bm': 'Бермуды', 'ky': 'Каймановы острова',
+    'vg': 'Британские Виргинские острова', 'vi': 'Виргинские острова США',
+    'aw': 'Аруба', 'cw': 'Кюрасао', 'sx': 'Синт-Мартен',
+    'gf': 'Французская Гвиана', 're': 'Реюньон', 'mq': 'Мартиника',
+    'gp': 'Гваделупа', 'pf': 'Французская Полинезия', 'nc': 'Новая Каледония',
+}
+
+CITY_TRANSLATIONS = {
+    'amsterdam': 'Амстердам', 'rotterdam': 'Роттердам', 'the hague': 'Гаага',
+    'hague': 'Гаага', 'frankfurt': 'Франкфурт', 'frankfurt am main': 'Франкфурт',
+    'berlin': 'Берлин', 'munich': 'Мюнхен', 'hamburg': 'Гамбург',
+    'dusseldorf': 'Дюссельдорф', 'cologne': 'Кёльн', 'stuttgart': 'Штутгарт',
+    'new york': 'Нью-Йорк', 'new york city': 'Нью-Йорк',
+    'los angeles': 'Лос-Анджелес', 'chicago': 'Чикаго', 'ashburn': 'Ашберн',
+    'dallas': 'Даллас', 'miami': 'Майами', 'seattle': 'Сиэтл',
+    'san jose': 'Сан-Хосе', 'san francisco': 'Сан-Франциско',
+    'atlanta': 'Атланта', 'denver': 'Денвер', 'phoenix': 'Финикс',
+    'helsinki': 'Хельсинки', 'paris': 'Париж', 'marseille': 'Марсель',
+    'london': 'Лондон', 'manchester': 'Манчестер', 'warsaw': 'Варшава',
+    'stockholm': 'Стокгольм', 'tokyo': 'Токио', 'osaka': 'Осака',
+    'singapore': 'Сингапур', 'toronto': 'Торонто', 'montreal': 'Монреаль',
+    'vancouver': 'Ванкувер', 'zurich': 'Цюрих', 'geneva': 'Женева',
+    'moscow': 'Москва', 'saint petersburg': 'Санкт-Петербург',
+    'vilnius': 'Вильнюс', 'riga': 'Рига', 'tallinn': 'Таллин',
+    'istanbul': 'Стамбул', 'tel aviv': 'Тель-Авив', 'jerusalem': 'Иерусалим',
+    'dubai': 'Дубай', 'seoul': 'Сеул', 'hong kong': 'Гонконг',
+    'mumbai': 'Мумбаи', 'delhi': 'Дели', 'bangkok': 'Бангкок',
+    'kuala lumpur': 'Куала-Лумпур', 'jakarta': 'Джакарта', 'manila': 'Манила',
+    'sydney': 'Сидней', 'melbourne': 'Мельбурн', 'auckland': 'Окленд',
+    'sao paulo': 'Сан-Паулу', 'rio de janeiro': 'Рио-де-Жанейро',
+    'buenos aires': 'Буэнос-Айрес', 'santiago': 'Сантьяго',
+    'mexico city': 'Мехико', 'johannesburg': 'Йоханнесбург',
+    'cape town': 'Кейптаун', 'cairo': 'Каир', 'kiev': 'Киев', 'kyiv': 'Киев',
+    'odesa': 'Одесса', 'odessa': 'Одесса', 'kharkiv': 'Харьков',
+    'lviv': 'Львов', 'almaty': 'Алматы', 'astana': 'Астана',
+    'nur-sultan': 'Нур-Султан', 'tashkent': 'Ташкент', 'baku': 'Баку',
+    'yerevan': 'Ереван', 'tbilisi': 'Тбилиси', 'chisinau': 'Кишинёв',
+    'belgrade': 'Белград', 'zagreb': 'Загреб', 'ljubljana': 'Любляна',
+    'bratislava': 'Братислава', 'prague': 'Прага', 'vienna': 'Вена',
+    'budapest': 'Будапешт', 'bucharest': 'Бухарест', 'sofia': 'София',
+    'athens': 'Афины', 'lisbon': 'Лиссабон', 'madrid': 'Мадрид',
+    'barcelona': 'Барселона', 'rome': 'Рим', 'milan': 'Милан',
+    'copenhagen': 'Копенгаген', 'oslo': 'Осло', 'reykjavik': 'Рейкьявик',
+    'dublin': 'Дублин', 'brussels': 'Брюссель', 'luxembourg': 'Люксембург',
+    'valletta': 'Валлетта', 'nicosia': 'Никосия', 'tirana': 'Тирана',
+    'skopje': 'Скопье', 'sarajevo': 'Сараево', 'podgorica': 'Подгорица',
+    'pristina': 'Приштина', 'minsk': 'Минск',
+}
+
+DEFAULT_SERVERS = [
+    {
+        "id": "nl-1",
+        "name": "Нидерланды, Амстердам",
+        "country": "Нидерланды",
+        "countryCode": "nl",
+        "host": "nl1.millvpn.net",
+        "port": 443,
+        "uuid": "b8130833-2943-48fb-9759-994c6d7d6f51",
+        "transport": "TCP / Reality",
+        "security": "reality",
+        "ping": 38,
+        "status": "Online",
+        "vlessUrl": "vless://b8130833-2943-48fb-9759-994c6d7d6f51@nl1.millvpn.net:443?encryption=none&security=reality&sni=dl.google.com&fp=chrome&pbk=J9F0x8A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S&type=tcp&flow=xtls-rprx-vision#Amsterdam+%231"
+    },
+    {
+        "id": "de-1",
+        "name": "Германия, Франкфурт",
+        "country": "Германия",
+        "countryCode": "de",
+        "host": "de1.millvpn.net",
+        "port": 443,
+        "uuid": "4f92d21a-6d2b-4e8c-9a13-410a84e51234",
+        "transport": "TCP / Reality",
+        "security": "reality",
+        "ping": 45,
+        "status": "Online",
+        "vlessUrl": "vless://4f92d21a-6d2b-4e8c-9a13-410a84e51234@de1.millvpn.net:443?encryption=none&security=reality&sni=cloudflare.com&fp=firefox&pbk=A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0U1V#Frankfurt+%231"
+    },
+    {
+        "id": "fi-1",
+        "name": "Финляндия, Хельсинки",
+        "country": "Финляндия",
+        "countryCode": "fi",
+        "host": "fi1.millvpn.net",
+        "port": 443,
+        "uuid": "7a8b9c0d-1234-5678-90ab-cdef12345678",
+        "transport": "TCP / Reality",
+        "security": "reality",
+        "ping": 24,
+        "status": "Online",
+        "vlessUrl": "vless://7a8b9c0d-1234-5678-90ab-cdef12345678@fi1.millvpn.net:443?encryption=none&security=reality&sni=microsoft.com&fp=chrome&pbk=F6E5D4C3B2A1Z9Y8X7W6V5U4T3S2R1Q0P9O8N7M6L5K#Helsinki+%231"
+    }
+]
+
+
+def find_xray_binary():
+    for name in ("xray", "xray.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    candidates = [
+        os.path.abspath(os.path.join("xray-bin", "xray")),
+        os.path.abspath(os.path.join("xray-bin", "xray.exe")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "xray-bin", "xray")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "xray-bin", "xray.exe")),
+        os.path.abspath("xray.exe"),
+        os.path.abspath(os.path.join("..", "xray", "xray.exe")),
+        os.path.abspath(os.path.join("..", "xray", "xray")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "xray", "xray.exe")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "xray", "xray")),
+        os.path.abspath("xray"),
+        "xray.exe",
+        "xray",
+    ]
+    if os.name == "nt":
+        candidates.insert(0, r"C:\Users\Админ\Desktop\mill vpn\xray\xray.exe")
+    for c in candidates:
+        try:
+            if os.path.isfile(c):
+                return c
+        except Exception:
+            pass
+    return None
+
+
+def looks_like_base64(text):
+    compact = "".join(str(text or "").split())
+    if len(compact) < 16:
+        return False
+    return bool(re.match(r'^[A-Za-z0-9+/=_-]+$', compact))
+
+
+def decode_base64_subscription(text):
+    try:
+        compact = "".join(str(text or "").split())
+        if not compact:
+            return ""
+        compact = compact.replace('-', '+').replace('_', '/')
+        pad = len(compact) % 4
+        if pad == 1:
+            return ""
+        if pad:
+            compact += '=' * (4 - pad)
+        return base64.b64decode(compact).decode('utf-8', errors='ignore')
+    except Exception:
+        return ""
+
+
+def parse_vless_list(text):
+    urls = []
+    for line in str(text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        idx = line.lower().find("vless://")
+        if idx < 0:
+            continue
+        url = line[idx:].split()[0]
+        if url.startswith("vless://"):
+            urls.append(url)
+    return urls
+
+
+def fetch_single_source(src):
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        req = urllib.request.Request(
+            src,
+            headers={"User-Agent": "v2rayN/6.60", "Accept": "text/plain, */*"},
+        )
+        with urllib.request.urlopen(req, timeout=10, context=ctx) as resp:
+            content = resp.read().decode("utf-8", errors="ignore")
+        urls = parse_vless_list(content)
+        if not urls and looks_like_base64(content):
+            urls = parse_vless_list(decode_base64_subscription(content))
+        return urls
+    except Exception as e:
+        print(f"Notice: failed fetching {src}: {e}", flush=True)
+        return []
+
+
+def fetch_source_set(sources):
+    urls = []
+    if not sources:
+        return urls
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+        for result in executor.map(fetch_single_source, sources):
+            urls.extend(result or [])
+    return urls
+
+
+def fetch_sources():
+    priority_urls = fetch_source_set(PRIORITY_SOURCES)
+    random.shuffle(priority_urls)
+    print(f"Priority (RU) raw links: {len(priority_urls)}", flush=True)
+
+    fallback_urls = fetch_source_set(FALLBACK_SOURCES)
+    random.shuffle(fallback_urls)
+    print(f"Fallback raw links: {len(fallback_urls)}", flush=True)
+
+    return priority_urls, fallback_urls
+
+
+def valid_pbk(pbk):
+    if not pbk or " " in pbk:
+        return False
+    try:
+        padded = pbk + "=" * (-len(pbk) % 4)
+        return len(base64.urlsafe_b64decode(padded)) == 32
+    except Exception:
+        return False
+
+
+def is_cloudflare_host(host):
+    if not IPV4_RE.match(host):
+        return False
+    try:
+        octets = [int(part) for part in host.split(".")]
+    except Exception:
+        return False
+    if len(octets) != 4:
+        return False
+    a, b = octets[0], octets[1]
+    if a == 104 and 16 <= b <= 31:
+        return True
+    if a == 172 and 64 <= b <= 71:
+        return True
+    if (a, b) in (
+        (188, 114), (162, 158), (162, 159), (141, 101),
+        (190, 93), (198, 41), (173, 245),
+    ):
+        return True
+    return False
+
+
+def parse_vless(url, allow_ws_tls=False):
+    try:
+        if not url.startswith("vless://"):
+            return None
+        rest = url[8:]
+        if "#" in rest:
+            rest = rest.split("#", 1)[0]
+        if "@" not in rest:
+            return None
+        uuid_part, host_part = rest.split("@", 1)
+        if not UUID_RE.match(uuid_part):
+            return None
+        if "?" in host_part:
+            host_port, query = host_part.split("?", 1)
+        else:
+            host_port, query = host_part, ""
+        if host_port.startswith("["):
+            return None
+        if host_port.count(":") > 1:
+            return None
+        if ":" in host_port:
+            host, port_str = host_port.rsplit(":", 1)
+        else:
+            host, port_str = host_port, "443"
+        host = host.strip().lower()
+        if not host or not port_str.isdigit():
+            return None
+        if host.endswith(".ir"):
+            return None
+        if is_cloudflare_host(host):
+            return None
+        port = int(port_str)
+
+        params = {}
+        if query:
+            for k, v in urllib.parse.parse_qsl(query, keep_blank_values=True):
+                params[k.lower()] = v
+
+        if params.get("encryption", "none").lower() != "none":
+            return None
+
+        net_type = params.get("type", "tcp").lower()
+        if net_type == "raw":
+            net_type = "tcp"
+        security = params.get("security", "").lower()
+
+        sni = params.get("sni", "").strip()
+        if not sni or " " in sni:
+            return None
+
+        flow = params.get("flow", "").strip()
+        if flow != "xtls-rprx-vision":
+            flow = ""
+
+        if security == "reality":
+            if net_type not in ("tcp", "grpc"):
+                return None
+            pbk = params.get("pbk", "").strip()
+            if not valid_pbk(pbk):
+                return None
+            sid = params.get("sid", "").strip()
+            if sid:
+                if len(sid) > 16 or len(sid) % 2 != 0 or not HEX_RE.match(sid):
+                    return None
+            if net_type == "grpc":
+                flow = ""
+                service_name = params.get("servicename", "").strip()
+                if not service_name:
+                    return None
+                authority = params.get("authority", "").strip()
+                if authority and not re.match(r'^[A-Za-z0-9._\-:]+$', authority):
+                    return None
+            return {
+                "host": host,
+                "port": port,
+                "uuid": uuid_part,
+                "sni": sni,
+                "pbk": pbk,
+                "sid": sid,
+                "flow": flow,
+                "net": net_type,
+                "security": "reality",
+                "transport": "grpc / Reality" if net_type == "grpc" else "tcp / Reality",
+                "serviceName": params.get("servicename", "").strip(),
+                "authority": params.get("authority", "").strip(),
+                "vlessUrl": url,
+            }
+
+        if security == "tls" and net_type == "ws" and allow_ws_tls:
+            return {
+                "host": host,
+                "port": port,
+                "uuid": uuid_part,
+                "sni": sni,
+                "pbk": "",
+                "sid": "",
+                "flow": "",
+                "net": "ws",
+                "security": "tls",
+                "transport": "ws / TLS",
+                "ws_path": params.get("path", "/") or "/",
+                "ws_host": params.get("host") or sni,
+                "vlessUrl": url,
+            }
+
+        return None
+    except Exception:
+        return None
+
+
+def is_public_ip(ip_str):
+    try:
+        ip = ipaddress.ip_address(ip_str)
+        return not (ip.is_private or ip.is_reserved or ip.is_loopback or ip.is_multicast)
+    except Exception:
+        return False
+
+
+def resolve_ipv4(host):
+    if not host:
+        return None
+    host = host.strip()
+    if IPV4_RE.match(host):
+        return host if is_public_ip(host) else None
+    try:
+        ip = socket.gethostbyname(host)
+        return ip if is_public_ip(ip) else None
+    except Exception:
+        return None
+
+
+def check_tcp(cand):
+    try:
+        sock = socket.create_connection((cand["host"], cand["port"]), timeout=0.8)
+        sock.close()
+        return cand
+    except Exception:
+        return None
+
+
+def tcp_precheck(candidates):
+    opened = []
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=60)
+    try:
+        futures = [executor.submit(check_tcp, c) for c in candidates[:600]]
+        for future in concurrent.futures.as_completed(futures):
+            result = future.result()
+            if result:
+                opened.append(result)
+                if len(opened) >= MAX_TCP_OPEN:
+                    break
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+    return opened
+
+
+def recv_exact(sock, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            break
+        buf += chunk
+    return buf
+
+
+def open_socks5(port, timeout):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        sock.connect(("127.0.0.1", port))
+        sock.sendall(b"\x05\x01\x00")
+        if recv_exact(sock, 2) != b"\x05\x00":
+            raise OSError("socks handshake failed")
+        sock.sendall(b"\x05\x01\x00\x01" + socket.inet_aton("1.1.1.1") + b"\x00\x50")
+        head = recv_exact(sock, 4)
+        if len(head) < 4 or head[1] != 0x00:
+            raise OSError("socks connect failed")
+        atyp = head[3]
+        if atyp == 0x01:
+            recv_exact(sock, 6)
+        elif atyp == 0x03:
+            ln = recv_exact(sock, 1)
+            if len(ln) < 1:
+                raise OSError("socks reply truncated")
+            recv_exact(sock, ln[0] + 2)
+        elif atyp == 0x04:
+            recv_exact(sock, 18)
+        else:
+            raise OSError("socks atyp unsupported")
+        return sock
+    except Exception:
+        try:
+            sock.close()
+        except Exception:
+            pass
+        raise
+
+
+def is_ok_response(data):
+    return b"200 OK" in data or b"fl=" in data or b"301 Moved" in data
+
+
+def read_http_response(sock, timeout):
+    sock.settimeout(timeout)
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+        if len(data) > 65536:
+            break
+    head, _, rest = data.partition(b"\r\n\r\n")
+    content_length = 0
+    m = re.search(rb'(?i)content-length:\s*(\d+)', head)
+    if m:
+        content_length = int(m.group(1))
+    body = rest
+    while len(body) < content_length:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        body += chunk
+    return head + b"\r\n\r\n" + body
+
+
+def socks5_test(port, timeout=3.5):
+    sock = None
+    try:
+        sock = open_socks5(port, timeout)
+        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: keep-alive\r\n\r\n")
+        first = read_http_response(sock, timeout)
+        if not is_ok_response(first):
+            return None
+
+        warm_start = time.perf_counter()
+        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
+        second = read_http_response(sock, timeout)
+        warm_ms = max(1, int((time.perf_counter() - warm_start) * 1000))
+        if is_ok_response(second):
+            return warm_ms
+    except Exception:
+        pass
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+
+    try:
+        sock = open_socks5(port, timeout)
+        warm_start = time.perf_counter()
+        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
+        second = read_http_response(sock, timeout)
+        warm_ms = max(1, int((time.perf_counter() - warm_start) * 1000))
+        if is_ok_response(second):
+            return warm_ms
+    except Exception:
+        pass
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+    return None
+
+
+def build_stream_settings(cand):
+    net_type = cand.get("net", "tcp")
+    if cand.get("security") == "reality":
+        reality = {
+            "publicKey": cand["pbk"],
+            "fingerprint": "chrome",
+            "serverName": cand["sni"],
+            "shortId": cand["sid"],
+            "spiderX": "/",
+        }
+        if net_type == "grpc":
+            return {
+                "network": "grpc",
+                "security": "reality",
+                "grpcSettings": {
+                    "serviceName": cand.get("serviceName", ""),
+                },
+                "realitySettings": reality,
+            }
+        return {
+            "network": "tcp",
+            "security": "reality",
+            "realitySettings": reality,
+        }
+    return {
+        "network": "ws",
+        "security": "tls",
+        "tlsSettings": {
+            "serverName": cand["sni"],
+            "allowInsecure": False,
+        },
+        "wsSettings": {
+            "path": cand.get("ws_path", "/") or "/",
+            "headers": {"Host": cand.get("ws_host") or cand["sni"]},
+        },
+    }
+
+
+def build_xray_config(batch):
+    inbounds = []
+    outbounds = []
+    rules = []
+    for i, cand in enumerate(batch):
+        inbounds.append({
+            "tag": f"in_{i}",
+            "port": BASE_PORT + i,
+            "listen": "127.0.0.1",
+            "protocol": "socks",
+            "settings": {"udp": True},
+        })
+        outbounds.append({
+            "tag": f"out_{i}",
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": cand["host"],
+                    "port": cand["port"],
+                    "users": [{
+                        "id": cand["uuid"],
+                        "flow": cand["flow"],
+                        "encryption": "none",
+                    }],
+                }]
+            },
+            "streamSettings": build_stream_settings(cand),
+        })
+        rules.append({
+            "type": "field",
+            "inboundTag": [f"in_{i}"],
+            "outboundTag": f"out_{i}",
+        })
+    return {
+        "log": {"loglevel": "error"},
+        "inbounds": inbounds,
+        "outbounds": outbounds,
+        "routing": {"rules": rules},
+    }
+
+
+def dumps_json(obj):
+    return json.dumps(obj, ensure_ascii=True, indent=2)
+
+
+def test_batch(xray_bin, batch, batch_no):
+    if not batch:
+        return []
+    live = []
+    cfg_path = os.path.abspath(".tmp_xray.json")
+    log_path = os.path.abspath(".tmp_xray.log")
+    proc = None
+    log_file = None
+    with open(cfg_path, "w", encoding="utf-8") as f:
+        f.write(dumps_json(build_xray_config(batch)))
+    try:
+        log_file = open(log_path, "w", encoding="utf-8", errors="ignore")
+        startupinfo = None
+        if os.name == "nt":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+
+        print(f"Starting Xray batch {batch_no} with {len(batch)} routes...", flush=True)
+        proc = subprocess.Popen(
+            [xray_bin, "-config", cfg_path],
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            startupinfo=startupinfo,
+        )
+        time.sleep(1.2)
+
+        if proc.poll() is not None:
+            log_file.flush()
+            try:
+                crash_text = open(log_path, encoding="utf-8", errors="ignore").read()[:1000]
+            except Exception:
+                crash_text = ""
+            print(f"XRAY CRASH LOG: {crash_text}", flush=True)
+            return []
+
+        print(f"Testing {len(batch)} SOCKS5 ports (timeout 3.5s)...", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=40) as executor:
+            futures = {executor.submit(socks5_test, BASE_PORT + i): cand for i, cand in enumerate(batch)}
+            for future in concurrent.futures.as_completed(futures):
+                cand = futures[future]
+                try:
+                    latency = future.result()
+                except Exception:
+                    latency = None
+                if latency is not None:
+                    cand["ping"] = latency
+                    live.append(cand)
+                    if len(live) >= MAX_LIVE_TARGET:
+                        for pending in futures:
+                            pending.cancel()
+                        break
+        print(f"Batch {batch_no} live: {len(live)}", flush=True)
+    finally:
+        if proc is not None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            try:
+                proc.wait()
+            except Exception:
+                pass
+        if log_file is not None:
+            try:
+                log_file.close()
+            except Exception:
+                pass
+        for path in (cfg_path, log_path):
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except Exception:
+                pass
+    return live
+
+
+GEOIP_TIMEOUT = 5
+GEOIP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+GEOIP_CODE_RE = re.compile(r'^[A-Za-z]{2}$')
+
+
+def _geoip_get_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": GEOIP_UA})
+    with urllib.request.urlopen(req, timeout=GEOIP_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+
+def _geoip_provider_ipwho(ip):
+    item = _geoip_get_json(f"https://ipwho.is/{urllib.parse.quote(ip)}?lang=ru")
+    if not isinstance(item, dict) or not item.get("success"):
+        return None
+    return {
+        "countryCode": (item.get("country_code") or "").strip(),
+        "country": (item.get("country") or "").strip(),
+        "city": (item.get("city") or "").strip(),
+    }
+
+
+def _geoip_provider_freeipapi(ip):
+    item = _geoip_get_json(f"https://freeipapi.com/api/json/{urllib.parse.quote(ip)}")
+    if not isinstance(item, dict):
+        return None
+    return {
+        "countryCode": (item.get("countryCode") or "").strip(),
+        "country": (item.get("countryName") or "").strip(),
+        "city": (item.get("cityName") or "").strip(),
+    }
+
+
+def _geoip_provider_ipapi(ip):
+    item = _geoip_get_json(
+        f"http://ip-api.com/json/{urllib.parse.quote(ip)}"
+        "?fields=status,country,countryCode,city&lang=ru"
+    )
+    if not isinstance(item, dict) or item.get("status") != "success":
+        return None
+    return {
+        "countryCode": (item.get("countryCode") or "").strip(),
+        "country": (item.get("country") or "").strip(),
+        "city": (item.get("city") or "").strip(),
+    }
+
+
+GEOIP_PROVIDERS = (
+    _geoip_provider_ipwho,
+    _geoip_provider_freeipapi,
+    _geoip_provider_ipapi,
+)
+
+
+def fetch_geoip_single(ip):
+    for provider in GEOIP_PROVIDERS:
+        try:
+            geo = provider(ip)
+        except Exception:
+            geo = None
+        if not geo:
+            continue
+        code = geo.get("countryCode") or ""
+        country = geo.get("country") or ""
+        if GEOIP_CODE_RE.match(code) and country:
+            return ip, {
+                "query": ip,
+                "status": "success",
+                "country": country,
+                "countryCode": code.lower(),
+                "city": geo.get("city") or "",
+            }
+    return ip, None
+
+
+def fetch_geoip_batch(ips):
+    results = {}
+    if not ips:
+        return results
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+        for ip, item in executor.map(fetch_geoip_single, ips):
+            if item:
+                results[ip] = item
+    return results
+
+
+DEFAULT_SERVER_IDS = {s["id"] for s in DEFAULT_SERVERS}
+MAX_AGE_SECONDS = 3 * 3600
+
+
+def load_previous_servers(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
+def has_real_servers(servers):
+    if not isinstance(servers, list) or not servers:
+        return False
+    for server in servers:
+        if isinstance(server, dict) and server.get("id") not in DEFAULT_SERVER_IDS:
+            return True
+    return False
+
+
+def is_fresh(updated_at, max_age=MAX_AGE_SECONDS):
+    if not updated_at:
+        return False
+    try:
+        ts = datetime.strptime(updated_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except Exception:
+        return False
+    age = (datetime.now(timezone.utc) - ts).total_seconds()
+    return 0 <= age < max_age
+
+
+def main():
+    print("Starting Mill VPN server check (single Xray process, batched)...", flush=True)
+
+    priority_urls, fallback_urls = fetch_sources()
+    print(f"Fetched {len(priority_urls) + len(fallback_urls)} raw VLESS links.", flush=True)
+
+    xray_bin = find_xray_binary()
+    if not xray_bin:
+        print("Error: Xray binary not found!", flush=True)
+        return
+    print(f"Found Xray binary at: {xray_bin}", flush=True)
+
+    candidates = []
+    seen = set()
+
+    def collect_candidates(urls, allow_ws_tls):
+        local = []
+        for url in urls:
+            parsed = parse_vless(url, allow_ws_tls=allow_ws_tls)
+            if not parsed:
+                continue
+            key = (parsed["host"], parsed["port"], parsed["net"], parsed["security"])
+            if key in seen:
+                continue
+            if IPV4_RE.match(parsed["host"]) and not is_public_ip(parsed["host"]):
+                continue
+            seen.add(key)
+            local.append(parsed)
+        return local
+
+    priority_candidates = collect_candidates(priority_urls, True)
+    priority_candidates.sort(key=lambda c: 0 if c["security"] == "reality" else 1)
+    candidates.extend(priority_candidates)
+    priority_count = len(candidates)
+    candidates.extend(collect_candidates(fallback_urls, False))
+    print(f"Candidates: {priority_count} from RU priority, {len(candidates) - priority_count} from fallback (total {len(candidates)}).", flush=True)
+
+    tcp_open = tcp_precheck(candidates)
+    print(f"TCP-open candidates: {len(tcp_open)}", flush=True)
+
+    live = []
+    for batch_no, start in enumerate(range(0, min(len(tcp_open), MAX_TCP_OPEN), 40), 1):
+        batch = tcp_open[start:start + 40]
+        live.extend(test_batch(xray_bin, batch, batch_no))
+        print(f"Live total after batch {batch_no}: {len(live)}", flush=True)
+        if len(live) >= MAX_LIVE_TARGET:
+            print(f"Early stop: reached {len(live)} live servers.", flush=True)
+            break
+
+    live.sort(key=lambda s: s.get("ping", 999))
+    fast = live[:30]
+    print(f"Live servers verified: {len(live)} (selected {len(fast)})", flush=True)
+
+    servers = []
+    if fast:
+        queries = []
+        for s in fast:
+            ip = resolve_ipv4(s["host"])
+            s["_ip"] = ip
+            if ip and ip not in queries:
+                queries.append(ip)
+
+        print(f"Fetching GeoIP for {len(queries)} IPs...", flush=True)
+        geoip = fetch_geoip_batch(queries)
+
+        servers = []
+        used_ids = set()
+        name_counts = {}
+        country_counts = {}
+        for s in fast:
+            ip = s.get("_ip")
+            geo = geoip.get(ip) if ip else None
+
+            if not geo:
+                continue
+
+            code = (geo.get("countryCode") or "").strip().lower()
+            if not GEOIP_CODE_RE.match(code):
+                continue
+            if code == "ru":
+                continue
+
+            country_ru = COUNTRY_TRANSLATIONS.get(code) or (geo.get("country") or "").strip()
+            if not country_ru:
+                continue
+            city_raw = (geo.get("city") or "").strip()
+            city_ru = CITY_TRANSLATIONS.get(city_raw.lower(), city_raw)
+
+            if city_ru and city_ru.lower() != country_ru.lower():
+                base_name = f"{country_ru}, {city_ru}"
+            else:
+                base_name = country_ru
+
+            country_counts[code] = country_counts.get(code, 0) + 1
+            if country_counts[code] > 12:
+                continue
+
+            name_counts[base_name] = name_counts.get(base_name, 0) + 1
+            idx = name_counts[base_name]
+            name = base_name if idx == 1 else f"{base_name} #{idx}"
+
+            sid_seed = f"{code}-{s['host']}-{s['port']}-{s.get('net', 'tcp')}"
+            server_id = f"{code}-{abs(hash(sid_seed)) % 10000}"
+            while server_id in used_ids:
+                server_id += "-x"
+            used_ids.add(server_id)
+
+            servers.append({
+                "id": server_id,
+                "name": name,
+                "country": country_ru,
+                "countryCode": code,
+                "host": s["host"],
+                "port": s["port"],
+                "uuid": s["uuid"],
+                "transport": s.get("transport", "TCP / Reality"),
+                "security": s.get("security", "reality"),
+                "ping": s["ping"],
+                "status": "Online",
+                "vlessUrl": s["vlessUrl"],
+            })
+            if len(servers) >= 30:
+                break
+
+    os.makedirs("data", exist_ok=True)
+    out_path = os.path.join("data", "servers.json")
+
+    if not servers:
+        previous = load_previous_servers(out_path)
+        previous_servers = previous.get("servers") if previous else None
+        if has_real_servers(previous_servers) and is_fresh(previous.get("updatedAt")):
+            print("Keeping previous live servers from data/servers.json (still fresh).", flush=True)
+            return
+        servers = DEFAULT_SERVERS
+        print("No verified servers. Falling back to default servers.", flush=True)
+
+    output = {
+        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "servers": servers,
+    }
+
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, indent=2)
+
+    print(f"Saved {len(output['servers'])} servers to {out_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
+

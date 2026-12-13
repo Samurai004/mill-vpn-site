@@ -1,0 +1,6 @@
+xray.zip
+xray-bin/
+__pycache__/
+*.pyc
+.tmp_xray.json
+.tmp_xray.log

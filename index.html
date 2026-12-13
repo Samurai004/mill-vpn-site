@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mill VPN Hub — Живые серверы, Декодер ключей и Расширение</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Background aurora curves -->
+  <div class="bg-decor" aria-hidden="true">
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+      <g fill="none" stroke="rgba(96, 140, 255, 0.13)" stroke-width="1.2">
+        <path d="M-80 210 C 260 40, 420 380, 860 160 S 1440 60, 1700 300"/>
+        <path d="M-60 260 C 300 90, 480 430, 900 210 S 1470 110, 1720 350"/>
+        <path d="M-40 320 C 340 140, 540 480, 950 260 S 1500 160, 1740 400"/>
+        <path d="M-100 130 C 220 0, 380 320, 820 120 S 1420 20, 1680 250"/>
+      </g>
+      <g fill="none" stroke="rgba(124, 58, 237, 0.14)" stroke-width="1.2">
+        <path d="M1100 900 C 1180 700, 1380 690, 1500 780 S 1650 920, 1740 940"/>
+        <path d="M1060 940 C 1160 760, 1360 740, 1500 830 S 1660 970, 1740 990"/>
+        <path d="M1010 990 C 1120 820, 1340 800, 1500 890 S 1680 1020, 1760 1040"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="#hero">
+        <svg viewBox="0 0 24 28" width="27" height="31" fill="none">
+          <path d="M12 1.5 22 5.2v8.1c0 6.2-4.2 11.2-10 13.2C6.2 24.5 2 19.5 2 13.3V5.2L12 1.5Z" fill="#2F6BFF"/>
+          <path d="M12 5.1 18.4 7.5v5.7c0 4.4-2.8 7.9-6.4 9.4-3.6-1.5-6.4-5-6.4-9.4V7.5L12 5.1Z" fill="#5C8CFF" opacity=".55"/>
+          <path d="m8.6 12.4 2.3 2.3 4.5-4.5" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name">Mill VPN Hub</span>
+      </a>
+
+      <nav class="nav-pills">
+        <a href="#hero" class="nav-pill active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2v-9Z" stroke-linejoin="round"/></svg>
+          Главная
+        </a>
+        <a href="#servers" class="nav-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.7 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.7-4-9s1.4-6.6 4-9Z"/></svg>
+          Серверы
+        </a>
+        <a href="#inspector" class="nav-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4l9.4-9.4Z" stroke-linejoin="round"/><path d="m16 4 4 4" stroke-linecap="round"/></svg>
+          Инструменты
+        </a>
+        <a href="#about" class="nav-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.8" stroke-linecap="round"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+          FAQ
+        </a>
+        <a href="#support" class="nav-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 13v-1a8 8 0 0 1 16 0v1" stroke-linecap="round"/><rect x="2.5" y="13" width="4.5" height="7" rx="2"/><rect x="17" y="13" width="4.5" height="7" rx="2"/><path d="M19 20a3 3 0 0 1-3 2h-2" stroke-linecap="round"/></svg>
+          Поддержка
+        </a>
+      </nav>
+
+      <div class="header-right">
+        <div class="update-badge" id="updateBadge">
+          <span class="dot"></span>
+          <span id="updateBadgeText">Обновлено: 17:56 UTC</span>
+        </div>
+        <button class="theme-toggle" aria-label="Сменить тему" title="Сменить тему">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section id="hero" class="hero">
+    <div class="container hero-container">
+      <div class="hero-content">
+        <div class="hero-badge-tag">
+          <span class="bolt">⚡</span> Быстро • Безопасно • Анонимно
+        </div>
+        <h1>Современный хаб<br>протоколов <span>Mill VPN</span></h1>
+        <p>Автономный каталог публичных высокоскоростных VLESS + Reality серверов, инструмент сборки подписок, встроенный инспектор ключей и защита для YouTube без чёрного экрана.</p>
+
+        <div class="hero-actions">
+          <a href="#servers" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 3c4 0 8 4 8 8-4 4-8 5-11 4l-2 2H4v-4l2-2c-1-3 0-7 4-10l3 2Z" stroke-linejoin="round"/><circle cx="15" cy="9" r="1.5" fill="currentColor" stroke="none"/></svg>
+            Перейти к серверам →
+          </a>
+          <a href="#inspector" class="btn-outline">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4l9.4-9.4Z" stroke-linejoin="round"/></svg>
+            Инструменты
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-side">
+        <div class="hero-visual">
+          <div class="visual-glow"></div>
+          <svg class="hero-illustration" viewBox="0 0 460 380" fill="none" role="img" aria-label="Защищённый сервер Mill VPN">
+            <defs>
+              <linearGradient id="shieldBody" x1="140" y1="60" x2="330" y2="320" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#9cc2ff"/>
+                <stop offset=".42" stop-color="#3b76ff"/>
+                <stop offset="1" stop-color="#7a45f7"/>
+              </linearGradient>
+              <linearGradient id="shieldInner" x1="160" y1="100" x2="290" y2="300" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#12224a"/>
+                <stop offset="1" stop-color="#0a1330"/>
+              </linearGradient>
+              <linearGradient id="serverFill" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#24407a"/>
+                <stop offset="1" stop-color="#12204a"/>
+              </linearGradient>
+              <linearGradient id="orbitGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#8b5cf6"/>
+                <stop offset="1" stop-color="#38bdf8"/>
+              </linearGradient>
+              <radialGradient id="halo">
+                <stop stop-color="#5b8dff" stop-opacity=".42"/>
+                <stop offset="1" stop-color="#5b8dff" stop-opacity="0"/>
+              </radialGradient>
+              <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="6" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="bigGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="14" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <circle cx="228" cy="205" r="155" fill="url(#halo)"/>
+            <ellipse cx="228" cy="286" rx="150" ry="22" fill="#0b1530" stroke="#2f6bff" stroke-opacity=".22"/>
+            <ellipse cx="228" cy="286" rx="105" ry="14" fill="#0a1229" stroke="#38bdf8" stroke-opacity=".18"/>
+
+            <ellipse cx="228" cy="236" rx="202" ry="54" stroke="url(#orbitGrad)" stroke-opacity=".6" stroke-width="1.6" transform="rotate(-15 228 236)"/>
+            <ellipse cx="228" cy="236" rx="162" ry="42" stroke="#4f7cff" stroke-opacity=".32" stroke-width="1" transform="rotate(12 228 236)"/>
+
+            <g filter="url(#softGlow)" transform="translate(302 112) rotate(-4)">
+              <rect width="122" height="32" rx="7" fill="url(#serverFill)" stroke="#5a86f0" stroke-opacity=".8"/>
+              <rect y="39" width="122" height="32" rx="7" fill="url(#serverFill)" stroke="#5a86f0" stroke-opacity=".65"/>
+              <rect y="78" width="122" height="32" rx="7" fill="url(#serverFill)" stroke="#5a86f0" stroke-opacity=".5"/>
+              <circle cx="105" cy="16" r="3.2" fill="#34d399"/>
+              <circle cx="105" cy="55" r="3.2" fill="#38bdf8"/>
+              <circle cx="105" cy="94" r="3.2" fill="#8b5cf6"/>
+              <g fill="#4d76d6" opacity=".6">
+                <rect x="13" y="11" width="34" height="4" rx="2"/>
+                <rect x="13" y="20" width="22" height="4" rx="2"/>
+                <rect x="13" y="50" width="30" height="4" rx="2"/>
+                <rect x="13" y="59" width="18" height="4" rx="2"/>
+                <rect x="13" y="89" width="26" height="4" rx="2"/>
+                <rect x="13" y="98" width="14" height="4" rx="2"/>
+              </g>
+            </g>
+
+            <g filter="url(#bigGlow)">
+              <path d="M228 42 340 84v92c0 68-49 121-112 145-63-24-112-77-112-145V84Z" fill="url(#shieldBody)"/>
+              <path d="M228 66 318 100v76c0 56-38 99-90 119-52-20-90-63-90-119v-76Z" fill="url(#shieldInner)" stroke="#a9c8ff" stroke-opacity=".32"/>
+              <rect x="201" y="150" width="54" height="46" rx="10" fill="#8fb6ff"/>
+              <path d="M212 150v-14a16 16 0 0 1 32 0v14" stroke="#e2edff" stroke-width="7" fill="none" stroke-linecap="round"/>
+              <circle cx="228" cy="170" r="4.5" fill="#0a1229"/>
+              <rect x="226" y="170" width="4" height="12" rx="2" fill="#0a1229"/>
+            </g>
+
+            <g fill="#8b5cf6">
+              <circle cx="64" cy="238" r="4"/>
+              <circle cx="438" cy="196" r="3" opacity=".8"/>
+            </g>
+            <g fill="#38bdf8" opacity=".8">
+              <circle cx="383" cy="306" r="2.6"/>
+              <circle cx="126" cy="120" r="2.4"/>
+            </g>
+            <g stroke="#7ea8ff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round">
+              <path d="M84 96v10M79 101h10"/>
+              <path d="M406 268v8M402 272h8"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-card">
+            <div class="stat-icon blue">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
+            </div>
+            <div>
+              <div class="num" id="statTotal">50+</div>
+              <div class="label">Активных серверов</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>
+            </div>
+            <div>
+              <div class="num">VLESS</div>
+              <div class="label">Reality + XTLS-Vision</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon cyan">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="m8.5 12 2.3 2.3L16 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div>
+              <div class="num">100%</div>
+              <div class="label">Конфиденциальность</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Servers Section -->
+  <section id="servers" class="servers-section">
+    <div class="container">
+      <div class="servers-panel">
+        <div class="section-title-wrap">
+          <div class="section-heading">
+            <div class="section-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1" fill="currentColor" stroke="none"/><path d="M17 7h2M17 17h2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2 class="section-h2">Живые публичные серверы</h2>
+              <p class="section-subtitle">Выберите сервер и подключитесь к свободному интернету</p>
+            </div>
+          </div>
+
+          <div class="filter-pills" id="countryFilters">
+            <button class="filter-pill active" data-country="all">🌐 Все страны</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="searchInput" class="search-input" placeholder="Поиск по названию или хосту..." />
+          </div>
+          <div class="filter-pills sort-pills">
+            <button class="filter-pill active" data-sort="ping">По пингу</button>
+            <button class="filter-pill" data-sort="name">По имени</button>
+          </div>
+        </div>
+
+        <!-- VIP Recommendation Banner -->
+        <div class="vip-banner">
+          <div class="vip-banner-content">
+            <div class="vip-badge-tag">ВЫБОР MILL VPN</div>
+            <h3>Нужна максимальная скорость для YouTube 4K без перегрузок?</h3>
+            <p>Бесплатные публичные серверы отлично подходят для старта, но в часы пик могут быть заняты. Подключите выделенную VLESS Reality подписку — она мгновенно добавляется в расширение Mill VPN с отображением остатка гигабайтов и дней.</p>
+          </div>
+          <div class="vip-banner-action">
+            <a href="https://t.me/pringlesvpnbot?start=ref_57ae0653f2fd3ccd622650b4" target="_blank" rel="noopener noreferrer" class="btn-primary vip-btn">
+              Получить быструю подписку →
+            </a>
+          </div>
+        </div>
+
+        <div class="servers-grid" id="serversGrid">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Batch Action Bar -->
+  <div class="batch-bar" id="batchBar">
+    <div class="batch-info" id="batchInfo">Выбрано серверов: 0</div>
+    <button class="btn-primary" id="buildSubBtn">Собрать Base64-подписку</button>
+  </div>
+
+  <!-- Inspector Section -->
+  <section id="inspector" class="inspector-section">
+    <div class="container">
+      <div class="inspector-grid">
+        <!-- Drop / Manual Input Card -->
+        <div class="card-box">
+          <div class="card-head">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4l9.4-9.4Z" stroke-linejoin="round"/><path d="m16 4 4 4" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h3>Локальный инспектор ключей и подписок</h3>
+              <p class="desc">Разбор конфигурации и анализ параметров вашей подписки.</p>
+            </div>
+          </div>
+
+          <div class="dropzone" id="dropZone" role="button" tabindex="0">
+            <div class="dropzone-icon">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a5 5 0 1 1 .9-9.92A6 6 0 0 1 19.5 10.5 4 4 0 0 1 18 18" stroke-linecap="round"/><path d="M12 20v-6" stroke-linecap="round"/><path d="m9.5 16.5 2.5-2.5 2.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="dropzone-title">Перетащите файл сюда</div>
+            <div class="dropzone-sub">или <button type="button" class="link-btn" id="manualToggle">вставьте ключ вручную</button></div>
+            <input type="file" id="inspectFile" accept=".txt,.conf,.json,.yaml,.yml,text/plain" hidden />
+          </div>
+
+          <div class="inspect-manual" id="inspectManual" hidden>
+            <textarea id="inspectInput" class="textarea-custom" placeholder="vless://b8130833-... или https://example.com/sub/..."></textarea>
+            <button class="btn-primary" id="inspectBtn">Анализировать ключ</button>
+          </div>
+        </div>
+
+        <!-- Parsed Result Card -->
+        <div class="card-box result-card-box">
+          <h3>Результат анализа</h3>
+          <div class="parsed-result" id="parsedResult">
+            <div class="analysis-placeholder">
+              <span class="status-check">✓</span> Файл успешно проанализирован
+            </div>
+            <div class="parsed-grid">
+              <div class="parsed-item"><span class="parsed-key">Протокол</span><span class="parsed-val val-blue">VLESS</span></div>
+              <div class="parsed-item"><span class="parsed-key">Подключение</span><span class="parsed-val val-green">Активно</span></div>
+              <div class="parsed-item"><span class="parsed-key">Рекомендуется</span><span class="parsed-val val-green">Да</span></div>
+            </div>
+          </div>
+          <button class="btn-gradient analyze-more" id="analyzeMoreBtn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36" stroke-linecap="round"/><path d="M21 3v6h-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Анализировать ещё
+          </button>
+        </div>
+
+        <!-- About Project Mini Card -->
+        <div class="card-box about-mini-box">
+          <div class="about-header">
+            <span class="info-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h3>О проекте Mill VPN и расширении</h3>
+          </div>
+          <p class="desc">VLESS + Reality, анти-QUIC защита и автоматический хостинг для безопасного доступа к сети.</p>
+          <div class="about-actions">
+            <a href="https://t.me/pringlesvpnbot?start=ref_57ae0653f2fd3ccd622650b4" target="_blank" rel="noopener noreferrer" class="btn-primary btn-small">Быстрая подписка • от 50 ₽</a>
+            <a href="#about" class="btn-outline btn-small">Узнать больше →</a>
+          </div>
+          <div class="mini-globe" aria-hidden="true">
+            <svg viewBox="0 0 200 200" fill="none">
+              <defs>
+                <radialGradient id="globeGrad" cx=".35" cy=".3" r=".8">
+                  <stop stop-color="#5c8cff" stop-opacity=".55"/>
+                  <stop offset=".6" stop-color="#2f6bff" stop-opacity=".25"/>
+                  <stop offset="1" stop-color="#0a1330" stop-opacity=".1"/>
+                </radialGradient>
+                <linearGradient id="globeRing" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="#8b5cf6"/>
+                  <stop offset="1" stop-color="#38bdf8"/>
+                </linearGradient>
+              </defs>
+              <circle cx="110" cy="104" r="70" fill="url(#globeGrad)" stroke="rgba(120,160,255,.35)"/>
+              <g stroke="rgba(150,190,255,.35)" stroke-width="1">
+                <ellipse cx="110" cy="104" rx="70" ry="28"/>
+                <ellipse cx="110" cy="104" rx="28" ry="70"/>
+                <path d="M40 104h140M64 70c24 20 68 20 92 0M64 138c24-20 68-20 92 0"/>
+              </g>
+              <ellipse cx="110" cy="104" rx="94" ry="34" stroke="url(#globeRing)" stroke-opacity=".7" stroke-width="1.6" transform="rotate(-20 110 104)"/>
+              <circle cx="30" cy="126" r="4" fill="#8b5cf6"/>
+              <circle cx="188" cy="86" r="3" fill="#38bdf8"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- About Extension Section -->
+  <section id="about" class="about-section">
+    <div class="container">
+      <div class="section-title-wrap">
+        <div class="section-heading">
+          <div class="section-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="m8.5 12 2.3 2.3L16 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            <h2 class="section-h2">Преимущества экосистемы Mill VPN</h2>
+            <p class="section-subtitle">Технологии, которые делают соединение быстрым и незаметным</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="about-grid">
+        <div class="feature-box">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="M12 8v5M12 16h.01" stroke-linecap="round"/></svg>
+          </div>
+          <h4>VLESS + Reality</h4>
+          <p>Передовой протокол маскирует VPN-трафик под легитимные TLS-соединения с популярными сайтами (google.com, microsoft.com), делая блокировку невозможной.</p>
+        </div>
+        <div class="feature-box">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>
+          </div>
+          <h4>Анти-QUIC защита</h4>
+          <p>Интегрированная блокировка UDP 443 порта предотвращает зависания и чёрные экраны при просмотре 4K видео на YouTube и использовании сервисов Google.</p>
+        </div>
+        <div class="feature-box">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.7 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.7-4-9s1.4-6.6 4-9Z"/></svg>
+          </div>
+          <h4>Автономный хостинг</h4>
+          <p>Сайт работает без бэкенда на статическом хостинге (GitHub Pages / Cloudflare Pages), а список серверов обновляется автоматически через GitHub Actions.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">Скопировано в буфер обмена!</div>
+
+  <!-- Footer -->
+  <footer id="support">
+    <div class="container">
+      <p>&copy; 2026 Mill VPN Hub. Безопасный доступ без границ и цензуры.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

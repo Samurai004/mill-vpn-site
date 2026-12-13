@@ -1,0 +1,42 @@
+name: Update Servers Database
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # Run every 30 minutes
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  update-servers:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Download and Set up Xray
+        run: |
+          curl -L -o xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip
+          unzip -o xray.zip -d xray-bin
+          chmod +x xray-bin/xray
+          echo "$PWD/xray-bin" >> "$GITHUB_PATH"
+          ./xray-bin/xray version
+
+      - name: Run server check script
+        run: python -u scripts/check_servers.py
+
+      - name: Cleanup Xray artifacts
+        if: always()
+        run: rm -rf xray.zip xray-bin
+
+      - name: Commit and push if changed
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add data/servers.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto-update servers.json ($(date -u +'%Y-%m-%d %H:%M:%S UTC'))" && git push)
