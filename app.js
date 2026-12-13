@@ -103,12 +103,12 @@ document.addEventListener('DOMContentLoaded', () => {
     return badges;
   }
 
-  function renderFlagMarkup(code, className) {
+  function renderFlagMarkup(code) {
     const safeCode = (code || 'un').toLowerCase();
     if (!/^[a-z]{2}$/.test(safeCode) || safeCode === 'un') {
-      return `<span class="${className} globe-flag" title="Неизвестная локация">${globeIcon}</span>`;
+      return `<span class="country-flag globe-flag" title="Неизвестная локация">${globeIcon}</span>`;
     }
-    return `<img src="https://flagcdn.com/w40/${safeCode}.png" alt="${safeCode}" class="${className}" loading="lazy" onerror="this.onerror=null;this.outerHTML='<span class=\\'${className} globe-flag\\' title=\\'Неизвестная локация\\'>🌐</span>'">`;
+    return `<img src="https://flagcdn.com/w40/${safeCode}.png" alt="${safeCode}" class="country-flag" loading="lazy" onerror="this.onerror=null;this.outerHTML='<span class=\\'country-flag globe-flag\\' title=\\'Неизвестная локация\\'>🌐</span>'">`;
   }
 
   // Self-contained neon city artwork for each server card (no external assets)
@@ -191,14 +191,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     visibleCountries.forEach(c => {
       const activeClass = currentCountry === c ? 'active' : '';
-      html += `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code, 'filter-flag')}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
+      html += `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code)}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
     });
 
     if (hiddenCountries.length > 0) {
       const isHiddenActive = hiddenCountries.includes(currentCountry);
       const items = hiddenCountries.map(c => {
         const activeClass = currentCountry === c ? 'active' : '';
-        return `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code, 'filter-flag')}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
+        return `<button class="filter-pill ${activeClass}" data-country="${escapeHtml(c)}">${renderFlagMarkup(stats[c].code)}<span>${escapeHtml(c)}</span><span class="pill-count">${stats[c].count}</span></button>`;
       }).join('');
 
       html += `
@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     serversGrid.innerHTML = filtered.map(s => {
-      const flagImg = renderFlagMarkup(s.countryCode, 'server-flag-img');
+      const flagImg = renderFlagMarkup(s.countryCode);
       const ping = s.ping || 999;
       const pingClass = ping < 50 ? 'good' : (ping < 120 ? 'medium' : 'bad');
       const isChecked = selectedServerIds.has(s.id) ? 'checked' : '';

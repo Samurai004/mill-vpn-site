@@ -613,17 +613,17 @@ section {
   flex-shrink: 0;
 }
 
-.filter-flag {
-  width: 18px;
+.country-flag {
+  width: 24px;
   height: 18px;
-  border-radius: 50%;
   object-fit: cover;
+  border-radius: 3px;
   flex-shrink: 0;
-  border: 1px solid rgba(160, 190, 255, 0.25);
   display: inline-block;
+  border: 1px solid rgba(160, 190, 255, 0.25);
 }
 
-.filter-flag.globe-flag {
+.country-flag.globe-flag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -631,7 +631,7 @@ section {
   color: var(--blue-light);
 }
 
-.filter-flag.globe-flag svg {
+.country-flag.globe-flag svg {
   width: 60%;
   height: 60%;
 }
@@ -921,16 +921,6 @@ section {
   gap: 11px;
   min-width: 0;
   flex: 1;
-}
-
-.server-flag-img {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid rgba(160, 190, 255, 0.32);
-  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.08);
-  flex-shrink: 0;
 }
 
 .globe-flag {
