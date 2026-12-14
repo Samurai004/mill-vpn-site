@@ -26,7 +26,7 @@ FALLBACK_SOURCES = [
 
 BASE_PORT = 25000
 MAX_TCP_OPEN = 240
-MAX_LIVE_TARGET = 20
+MAX_LIVE_TARGET = 15
 
 UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
 HEX_RE = re.compile(r'^[0-9a-fA-F]+$')
@@ -739,7 +739,7 @@ def test_batch(xray_bin, batch, batch_no):
 
 GEOIP_TIMEOUT = 5
 GEOIP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-GEOIP_CODE_RE = re.compile(r'^[A-Za-z]{2}$')
+GEOIP_CODE_RE = re.compile(r"[a-z]{2}")
 
 
 def _geoip_get_json(url):
@@ -799,14 +799,14 @@ def fetch_geoip_single(ip):
             geo = None
         if not geo:
             continue
-        code = geo.get("countryCode") or ""
+        code = (geo.get("countryCode") or "").strip().lower()
         country = geo.get("country") or ""
-        if GEOIP_CODE_RE.match(code) and country:
+        if GEOIP_CODE_RE.fullmatch(code) and country:
             return ip, {
                 "query": ip,
                 "status": "success",
                 "country": country,
-                "countryCode": code.lower(),
+                "countryCode": code,
                 "city": geo.get("city") or "",
             }
     return ip, None
@@ -935,7 +935,7 @@ def main():
                 continue
 
             code = (geo.get("countryCode") or "").strip().lower()
-            if not GEOIP_CODE_RE.match(code):
+            if not re.fullmatch(r"[a-z]{2}", code):
                 continue
             if code == "ru":
                 continue

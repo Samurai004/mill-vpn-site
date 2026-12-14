@@ -30,6 +30,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const chevronIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const copyIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke-linecap="round"/></svg>';
 
+  const COUNTRY_NAME_TO_CODE = {
+    'сша': 'us', 'германия': 'de', 'нидерланды': 'nl', 'финляндия': 'fi',
+    'израиль': 'il', 'албания': 'al', 'южная корея': 'kr', 'гонконг': 'hk',
+    'франция': 'fr', 'великобритания': 'gb', 'канада': 'ca', 'япония': 'jp',
+    'сингапур': 'sg', 'польша': 'pl', 'швеция': 'se', 'турция': 'tr'
+  };
+
+  function normalizeCountryCode(value) {
+    const raw = String(value == null ? '' : value).trim().toLowerCase();
+    return /^[a-z]{2}$/.test(raw) && raw !== 'un' ? raw : '';
+  }
+
+  function countryCodeFromName(value) {
+    const norm = String(value == null ? '' : value).toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!norm) return '';
+    if (COUNTRY_NAME_TO_CODE[norm]) return COUNTRY_NAME_TO_CODE[norm];
+    for (const name of Object.keys(COUNTRY_NAME_TO_CODE)) {
+      if (norm.includes(name)) return COUNTRY_NAME_TO_CODE[name];
+    }
+    return '';
+  }
+
+  function resolveCountryCode(server) {
+    const s = server || {};
+    return normalizeCountryCode(s.countryCode) ||
+      countryCodeFromName(s.country) ||
+      countryCodeFromName(s.name) ||
+      'un';
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -47,7 +77,10 @@ document.addEventListener('DOMContentLoaded', () => {
       serversData = data.servers || [];
       if (data.updatedAt) {
         const date = new Date(data.updatedAt);
-        updateBadgeText.textContent = `Обновлено: ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} UTC`;
+        if (!isNaN(date.getTime())) {
+          const localTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          updateBadgeText.textContent = `Обновлено: ${localTime} (локальное)`;
+        }
       }
       statTotal.textContent = serversData.length ? `${serversData.length}+` : '0';
       renderCountryFilters();
@@ -104,8 +137,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderFlagMarkup(code) {
-    const safeCode = (code || 'un').toLowerCase();
-    if (!/^[a-z]{2}$/.test(safeCode) || safeCode === 'un') {
+    const safeCode = normalizeCountryCode(code) || 'un';
+    if (safeCode === 'un') {
       return `<span class="country-flag globe-flag" title="Неизвестная локация">${globeIcon}</span>`;
     }
     return `<img src="https://flagcdn.com/w40/${safeCode}.png" alt="${safeCode}" class="country-flag" loading="lazy" onerror="this.onerror=null;this.outerHTML='<span class=\\'country-flag globe-flag\\' title=\\'Неизвестная локация\\'>🌐</span>'">`;
@@ -148,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
       x += w + 4 + Math.round(rand() * 6);
     }
 
-    const safeCode = (s.countryCode || 'un').toLowerCase();
+    const safeCode = resolveCountryCode(s);
     const flagLayer = /^[a-z]{2}$/.test(safeCode) && safeCode !== 'un'
       ? `<image href="https://flagcdn.com/w320/${safeCode}.png" x="258" y="24" width="132" height="132" opacity="0.07" preserveAspectRatio="xMidYMid slice"/>`
       : '';
@@ -170,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const stats = {};
     serversData.forEach(s => {
       const name = s.country || 'Неизвестная локация';
-      const code = (s.countryCode || 'un').toLowerCase();
+      const code = resolveCountryCode(s);
       if (!stats[name]) {
         stats[name] = { count: 0, code: code === 'un' ? 'un' : code };
       }
@@ -234,7 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     serversGrid.innerHTML = filtered.map(s => {
-      const flagImg = renderFlagMarkup(s.countryCode);
+      const flagImg = renderFlagMarkup(resolveCountryCode(s));
       const ping = s.ping || 999;
       const pingClass = ping < 50 ? 'good' : (ping < 120 ? 'medium' : 'bad');
       const isChecked = selectedServerIds.has(s.id) ? 'checked' : '';

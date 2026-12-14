@@ -2,7 +2,7 @@ name: Update Servers Database
 
 on:
   schedule:
-    - cron: '*/30 * * * *' # Run every 30 minutes
+    - cron: '0 * * * *' # Run hourly to avoid throttling of frequent schedules
   workflow_dispatch: # Allow manual trigger
 
 jobs:
