@@ -493,6 +493,14 @@ document.addEventListener('DOMContentLoaded', () => {
     parsedResult.innerHTML = `<div class="parsed-error">${escapeHtml(message)}</div>`;
   }
 
+  function renderInspectorIdle() {
+    parsedResult.innerHTML = `
+      <div class="analysis-placeholder">
+        <span class="status-idle">i</span> Вставьте ключ или перетащите файл слева
+      </div>
+    `;
+  }
+
   function decodeBase64Text(value) {
     let compact = String(value || '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
     if (compact.length < 16) return '';
@@ -690,11 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
     analyzeMoreBtn.addEventListener('click', () => {
       if (inspectInput) inspectInput.value = '';
       setManualVisible(false);
-      parsedResult.innerHTML = renderParsedResult('Файл успешно проанализирован', [
-        { k: 'Протокол', v: 'VLESS', cls: 'val-blue' },
-        { k: 'Подключение', v: 'Активно', cls: 'val-green' },
-        { k: 'Рекомендуется', v: 'Да', cls: 'val-green' }
-      ]);
+      renderInspectorIdle();
       showToast('Инспектор готов к новому анализу');
     });
   }
