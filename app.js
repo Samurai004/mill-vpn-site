@@ -90,17 +90,41 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Load servers
+  let lastUpdatedAt = null;
+  let updateStatusTimer = null;
+
+  function formatRelativeUpdateTime(date) {
+    const diffMs = Date.now() - date.getTime();
+    if (isNaN(diffMs) || diffMs < 0) return 'только что';
+    const totalMinutes = Math.floor(diffMs / 60000);
+    if (totalMinutes < 1) return 'только что';
+    if (totalMinutes < 60) return `${totalMinutes} мин. назад`;
+    const hours = Math.floor(totalMinutes / 60);
+    if (hours < 24) return `${hours} ч. назад`;
+    const days = Math.floor(hours / 24);
+    return `${days} дн. назад`;
+  }
+
+  function renderUpdateStatus() {
+    if (!updateBadgeText || !lastUpdatedAt) return;
+    const localTime = lastUpdatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    updateBadgeText.textContent = `Обновлено: ${localTime} (${formatRelativeUpdateTime(lastUpdatedAt)})`;
+  }
+
   async function loadServers() {
     try {
-      const resp = await fetch('data/servers.json');
+      const resp = await fetch(`data/servers.json?t=${Date.now()}`, { cache: 'no-store' });
       const data = await resp.json();
       const allServers = Array.isArray(data.servers) ? data.servers : [];
       serversData = allServers.filter(s => ALLOWED_COUNTRY_CODES.has(resolveCountryCode(s)));
       if (data.updatedAt) {
         const date = new Date(data.updatedAt);
         if (!isNaN(date.getTime())) {
-          const localTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateBadgeText.textContent = `Обновлено: ${localTime} (локальное)`;
+          lastUpdatedAt = date;
+          renderUpdateStatus();
+          if (!updateStatusTimer) {
+            updateStatusTimer = setInterval(renderUpdateStatus, 60000);
+          }
         }
       }
       statTotal.textContent = serversData.length ? `${serversData.length}+` : '0';
@@ -337,10 +361,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dropdownBtn) {
       const wrap = dropdownBtn.closest('.country-dropdown-wrap');
       const menu = wrap ? wrap.querySelector('.country-dropdown-menu') : null;
-      if (menu) {
+      if (wrap && menu) {
         const willOpen = menu.style.display !== 'block';
-        menu.style.display = willOpen ? 'block' : 'none';
-        if (wrap) wrap.classList.toggle('open', willOpen);
+        if (willOpen) {
+          menu.style.display = 'block';
+          menu.style.left = 'auto';
+          menu.style.right = '0';
+          const margin = 12;
+          const viewportWidth = document.documentElement.clientWidth;
+          const rect = menu.getBoundingClientRect();
+          const wrapRect = wrap.getBoundingClientRect();
+          let delta = 0;
+          if (rect.right > viewportWidth - margin) delta = (viewportWidth - margin) - rect.right;
+          if (rect.left + delta < margin) delta = margin - rect.left;
+          if (delta !== 0) {
+            menu.style.left = `${Math.round(rect.left + delta - wrapRect.left)}px`;
+            menu.style.right = 'auto';
+          }
+        } else {
+          menu.style.display = 'none';
+        }
+        wrap.classList.toggle('open', willOpen);
       }
       return;
     }

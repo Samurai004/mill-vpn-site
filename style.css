@@ -516,7 +516,7 @@ section {
 
 .servers-panel {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   background: linear-gradient(180deg, rgba(15, 24, 50, 0.78) 0%, rgba(7, 12, 26, 0.92) 100%);
   border: 1px solid var(--border);
   border-radius: 26px;
@@ -553,6 +553,15 @@ section {
 .servers-panel > * {
   position: relative;
   z-index: 1;
+}
+
+.servers-panel > .section-title-wrap {
+  z-index: 30;
+}
+
+.section-title-wrap > .filter-pills {
+  position: relative;
+  z-index: 40;
 }
 
 /* Filters */
@@ -638,6 +647,7 @@ section {
 
 .country-dropdown-wrap {
   position: relative;
+  z-index: 50;
   display: inline-flex;
 }
 
@@ -661,13 +671,14 @@ section {
   top: calc(100% + 8px);
   right: 0;
   min-width: 215px;
+  max-width: calc(100vw - 24px);
   max-height: 320px;
   overflow-y: auto;
   background: #0c1630;
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   padding: 7px;
-  z-index: 70;
+  z-index: 1000;
   box-shadow: 0 22px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(124, 58, 237, 0.08);
 }
 
