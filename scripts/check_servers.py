@@ -26,11 +26,26 @@ FALLBACK_SOURCES = [
 
 BASE_PORT = 25000
 MAX_TCP_OPEN = 240
-MAX_LIVE_TARGET = 15
+MAX_LIVE_TARGET = 40
+MAX_SERVERS = 40
+BATCH_SIZE = 40
+TEST_HOST = "www.gstatic.com"
+TEST_PORT = 443
+TEST_PATH = "/generate_204"
+TEST_TIMEOUT = 4.0
+TEST_OK_STATUSES = (200, 204)
 
 UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
 HEX_RE = re.compile(r'^[0-9a-fA-F]+$')
 IPV4_RE = re.compile(r'^\d{1,3}(?:\.\d{1,3}){3}$')
+
+ALLOWED_COUNTRY_CODES = {
+    "al", "ad", "at", "by", "be", "ba", "bg", "hr", "cy", "cz", "dk", "ee",
+    "fi", "fr", "de", "gr", "hu", "is", "ie", "it", "xk", "lv", "li", "lt",
+    "lu", "mt", "md", "mc", "me", "nl", "mk", "no", "pl", "pt", "ro", "sm",
+    "rs", "sk", "si", "es", "se", "ch", "ua", "gb", "va", "gi", "im", "je",
+    "gg", "fo", "ax", "am", "az", "ge", "kz", "kg", "tj", "tm", "uz", "tr",
+}
 
 COUNTRY_TRANSLATIONS = {
     'nl': 'Нидерланды', 'de': 'Германия', 'us': 'США', 'fi': 'Финляндия',
@@ -44,7 +59,8 @@ COUNTRY_TRANSLATIONS = {
     'lu': 'Люксембург', 'mt': 'Мальта', 'md': 'Молдова', 'no': 'Норвегия',
     'pt': 'Португалия', 'ro': 'Румыния', 'rs': 'Сербия', 'sk': 'Словакия',
     'si': 'Словения', 'by': 'Беларусь', 'am': 'Армения', 'ge': 'Грузия',
-    'az': 'Азербайджан', 'uz': 'Узбекистан', 'kg': 'Киргизия', 'ae': 'ОАЭ',
+    'az': 'Азербайджан', 'uz': 'Узбекистан', 'kg': 'Киргизия', 'tj': 'Таджикистан',
+    'tm': 'Туркменистан', 'ae': 'ОАЭ',
     'il': 'Израиль', 'in': 'Индия', 'id': 'Индонезия', 'kr': 'Южная Корея',
     'th': 'Таиланд', 'vn': 'Вьетнам', 'my': 'Малайзия', 'ph': 'Филиппины',
     'au': 'Австралия', 'nz': 'Новая Зеландия', 'br': 'Бразилия',
@@ -54,6 +70,7 @@ COUNTRY_TRANSLATIONS = {
     'mo': 'Макао', 'cn': 'Китай', 'mk': 'Северная Македония', 'al': 'Албания',
     'ba': 'Босния и Герцеговина', 'me': 'Черногория', 'xk': 'Косово',
     'mc': 'Монако', 'ad': 'Андорра', 'sm': 'Сан-Марино', 'li': 'Лихтенштейн',
+    'va': 'Ватикан', 'ax': 'Аландские острова',
     'cr': 'Коста-Рика', 'pa': 'Панама', 'co': 'Колумбия', 'pe': 'Перу',
     'uy': 'Уругвай', 'py': 'Парагвай', 'bo': 'Боливия', 'ec': 'Эквадор',
     've': 'Венесуэла', 'bd': 'Бангладеш', 'pk': 'Пакистан', 'lk': 'Шри-Ланка',
@@ -474,7 +491,7 @@ def recv_exact(sock, n):
     return buf
 
 
-def open_socks5(port, timeout):
+def open_socks5(port, dest_host, dest_port, timeout):
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(timeout)
     try:
@@ -482,7 +499,12 @@ def open_socks5(port, timeout):
         sock.sendall(b"\x05\x01\x00")
         if recv_exact(sock, 2) != b"\x05\x00":
             raise OSError("socks handshake failed")
-        sock.sendall(b"\x05\x01\x00\x01" + socket.inet_aton("1.1.1.1") + b"\x00\x50")
+        host_bytes = dest_host.encode("idna")
+        if len(host_bytes) > 255:
+            raise OSError("socks host too long")
+        sock.sendall(
+            b"\x05\x01\x00\x03" + bytes([len(host_bytes)]) + host_bytes + dest_port.to_bytes(2, "big")
+        )
         head = recv_exact(sock, 4)
         if len(head) < 4 or head[1] != 0x00:
             raise OSError("socks connect failed")
@@ -507,70 +529,56 @@ def open_socks5(port, timeout):
         raise
 
 
-def is_ok_response(data):
-    return b"200 OK" in data or b"fl=" in data or b"301 Moved" in data
+def is_test_response_ok(data):
+    m = re.match(rb"HTTP/\d(?:\.\d)?\s+(\d{3})", data or b"")
+    if not m:
+        return False
+    return int(m.group(1)) in TEST_OK_STATUSES
 
 
-def read_http_response(sock, timeout):
-    sock.settimeout(timeout)
-    data = b""
-    while b"\r\n\r\n" not in data:
-        chunk = sock.recv(4096)
-        if not chunk:
-            break
-        data += chunk
-        if len(data) > 65536:
-            break
-    head, _, rest = data.partition(b"\r\n\r\n")
-    content_length = 0
-    m = re.search(rb'(?i)content-length:\s*(\d+)', head)
-    if m:
-        content_length = int(m.group(1))
-    body = rest
-    while len(body) < content_length:
-        chunk = sock.recv(4096)
-        if not chunk:
-            break
-        body += chunk
-    return head + b"\r\n\r\n" + body
-
-
-def socks5_test(port, timeout=3.5):
+def socks5_test(port, timeout=TEST_TIMEOUT):
+    deadline = time.monotonic() + timeout
     sock = None
+    tls = None
     try:
-        sock = open_socks5(port, timeout)
-        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: keep-alive\r\n\r\n")
-        first = read_http_response(sock, timeout)
-        if not is_ok_response(first):
+        remaining = max(0.5, deadline - time.monotonic())
+        sock = open_socks5(port, TEST_HOST, TEST_PORT, remaining)
+        sock.settimeout(max(0.5, deadline - time.monotonic()))
+        ctx = ssl.create_default_context()
+        tls = ctx.wrap_socket(sock, server_hostname=TEST_HOST)
+        if deadline - time.monotonic() <= 0:
             return None
-
-        warm_start = time.perf_counter()
-        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
-        second = read_http_response(sock, timeout)
-        warm_ms = max(1, int((time.perf_counter() - warm_start) * 1000))
-        if is_ok_response(second):
-            return warm_ms
+        tls.settimeout(max(0.5, deadline - time.monotonic()))
+        started = time.perf_counter()
+        request = (
+            f"GET {TEST_PATH} HTTP/1.1\r\n"
+            f"Host: {TEST_HOST}\r\n"
+            "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)\r\n"
+            "Accept: */*\r\n"
+            "Connection: close\r\n\r\n"
+        ).encode("ascii")
+        tls.sendall(request)
+        data = b""
+        while b"\r\n" not in data and len(data) < 8192:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            tls.settimeout(remaining)
+            chunk = tls.recv(2048)
+            if not chunk:
+                break
+            data += chunk
+        if is_test_response_ok(data):
+            return max(1, int((time.perf_counter() - started) * 1000))
     except Exception:
         pass
     finally:
-        if sock is not None:
+        if tls is not None:
             try:
-                sock.close()
+                tls.close()
             except Exception:
                 pass
-
-    try:
-        sock = open_socks5(port, timeout)
-        warm_start = time.perf_counter()
-        sock.sendall(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
-        second = read_http_response(sock, timeout)
-        warm_ms = max(1, int((time.perf_counter() - warm_start) * 1000))
-        if is_ok_response(second):
-            return warm_ms
-    except Exception:
-        pass
-    finally:
-        if sock is not None:
+        elif sock is not None:
             try:
                 sock.close()
             except Exception:
@@ -661,8 +669,8 @@ def dumps_json(obj):
     return json.dumps(obj, ensure_ascii=True, indent=2)
 
 
-def test_batch(xray_bin, batch, batch_no):
-    if not batch:
+def test_batch(xray_bin, batch, batch_no, limit=MAX_LIVE_TARGET):
+    if not batch or limit <= 0:
         return []
     live = []
     cfg_path = os.path.abspath(".tmp_xray.json")
@@ -696,7 +704,11 @@ def test_batch(xray_bin, batch, batch_no):
             print(f"XRAY CRASH LOG: {crash_text}", flush=True)
             return []
 
-        print(f"Testing {len(batch)} SOCKS5 ports (timeout 3.5s)...", flush=True)
+        print(
+            f"Testing {len(batch)} SOCKS5 ports via https://{TEST_HOST}{TEST_PATH} "
+            f"(limit {limit}, timeout {TEST_TIMEOUT:g}s)...",
+            flush=True,
+        )
         with concurrent.futures.ThreadPoolExecutor(max_workers=40) as executor:
             futures = {executor.submit(socks5_test, BASE_PORT + i): cand for i, cand in enumerate(batch)}
             for future in concurrent.futures.as_completed(futures):
@@ -708,11 +720,11 @@ def test_batch(xray_bin, batch, batch_no):
                 if latency is not None:
                     cand["ping"] = latency
                     live.append(cand)
-                    if len(live) >= MAX_LIVE_TARGET:
+                    if len(live) >= limit:
                         for pending in futures:
                             pending.cancel()
                         break
-        print(f"Batch {batch_no} live: {len(live)}", flush=True)
+        print(f"Batch {batch_no} live: {len(live)}/{limit}", flush=True)
     finally:
         if proc is not None:
             try:
@@ -816,10 +828,65 @@ def fetch_geoip_batch(ips):
     results = {}
     if not ips:
         return results
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
         for ip, item in executor.map(fetch_geoip_single, ips):
             if item:
                 results[ip] = item
+    return results
+
+
+IPAPI_BATCH_URL = (
+    "http://ip-api.com/batch"
+    "?fields=status,message,country,countryCode,city,query"
+)
+IPAPI_BATCH_SIZE = 100
+IPAPI_BATCH_TIMEOUT = 15
+
+
+def _geoip_provider_ipapi_batch(ips):
+    payload = json.dumps([{"query": ip} for ip in ips]).encode("utf-8")
+    req = urllib.request.Request(
+        IPAPI_BATCH_URL,
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": GEOIP_UA,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=IPAPI_BATCH_TIMEOUT) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    return data if isinstance(data, list) else []
+
+
+def fetch_geoip_bulk(ips):
+    unique = list(dict.fromkeys(ip for ip in ips if ip))
+    results = {}
+    for start in range(0, len(unique), IPAPI_BATCH_SIZE):
+        chunk = unique[start:start + IPAPI_BATCH_SIZE]
+        try:
+            items = _geoip_provider_ipapi_batch(chunk)
+        except Exception as e:
+            print(f"Notice: ip-api batch request failed: {e}", flush=True)
+            items = []
+        for item in items:
+            if not isinstance(item, dict) or item.get("status") != "success":
+                continue
+            ip = (item.get("query") or "").strip()
+            code = (item.get("countryCode") or "").strip().lower()
+            country = (item.get("country") or "").strip()
+            if not ip or not GEOIP_CODE_RE.fullmatch(code) or not country:
+                continue
+            results[ip] = {
+                "query": ip,
+                "status": "success",
+                "country": country,
+                "countryCode": code,
+                "city": (item.get("city") or "").strip(),
+            }
+        missing = [ip for ip in chunk if ip not in results]
+        if missing:
+            results.update(fetch_geoip_batch(missing))
     return results
 
 
@@ -898,46 +965,71 @@ def main():
     tcp_open = tcp_precheck(candidates)
     print(f"TCP-open candidates: {len(tcp_open)}", flush=True)
 
+    xray_candidates = []
+    if tcp_open:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=32) as executor:
+            resolved_ips = list(executor.map(lambda c: resolve_ipv4(c["host"]), tcp_open))
+
+        ip_queries = []
+        for cand, ip in zip(tcp_open, resolved_ips):
+            cand["_ip"] = ip
+            if ip and ip not in ip_queries:
+                ip_queries.append(ip)
+
+        print(
+            f"Bulk GeoIP lookup for {len(ip_queries)} unique IPs "
+            f"({IPAPI_BATCH_SIZE} per request)...",
+            flush=True,
+        )
+        geoip = fetch_geoip_bulk(ip_queries)
+
+        for cand in tcp_open:
+            ip = cand.get("_ip")
+            geo = geoip.get(ip) if ip else None
+            if not geo:
+                continue
+            code = (geo.get("countryCode") or "").strip().lower()
+            if code not in ALLOWED_COUNTRY_CODES:
+                continue
+            cand["_geo"] = geo
+            cand["_code"] = code
+            xray_candidates.append(cand)
+
+        print(
+            f"GeoIP filter (Europe/CIS): {len(xray_candidates)} of {len(tcp_open)} "
+            f"TCP-open candidates kept for Xray check.",
+            flush=True,
+        )
+
     live = []
-    for batch_no, start in enumerate(range(0, min(len(tcp_open), MAX_TCP_OPEN), 40), 1):
-        batch = tcp_open[start:start + 40]
-        live.extend(test_batch(xray_bin, batch, batch_no))
-        print(f"Live total after batch {batch_no}: {len(live)}", flush=True)
+    for batch_no, start in enumerate(range(0, len(xray_candidates), BATCH_SIZE), 1):
         if len(live) >= MAX_LIVE_TARGET:
-            print(f"Early stop: reached {len(live)} live servers.", flush=True)
+            break
+        batch = xray_candidates[start:start + BATCH_SIZE]
+        limit = MAX_LIVE_TARGET - len(live)
+        live.extend(test_batch(xray_bin, batch, batch_no, limit=limit))
+        print(
+            f"Live European servers after batch {batch_no}: {len(live)}/{MAX_LIVE_TARGET}",
+            flush=True,
+        )
+        if len(live) >= MAX_LIVE_TARGET:
+            print(f"Early stop: reached {len(live)} live European servers.", flush=True)
             break
 
     live.sort(key=lambda s: s.get("ping", 999))
-    fast = live[:30]
-    print(f"Live servers verified: {len(live)} (selected {len(fast)})", flush=True)
+    print(f"Live European servers verified: {len(live)}", flush=True)
 
     servers = []
-    if fast:
-        queries = []
-        for s in fast:
-            ip = resolve_ipv4(s["host"])
-            s["_ip"] = ip
-            if ip and ip not in queries:
-                queries.append(ip)
-
-        print(f"Fetching GeoIP for {len(queries)} IPs...", flush=True)
-        geoip = fetch_geoip_batch(queries)
-
-        servers = []
+    if live:
         used_ids = set()
         name_counts = {}
         country_counts = {}
-        for s in fast:
-            ip = s.get("_ip")
-            geo = geoip.get(ip) if ip else None
-
-            if not geo:
+        for s in live:
+            geo = s.get("_geo")
+            code = s.get("_code")
+            if not geo or not code:
                 continue
-
-            code = (geo.get("countryCode") or "").strip().lower()
             if not re.fullmatch(r"[a-z]{2}", code):
-                continue
-            if code == "ru":
                 continue
 
             country_ru = COUNTRY_TRANSLATIONS.get(code) or (geo.get("country") or "").strip()
@@ -979,7 +1071,7 @@ def main():
                 "status": "Online",
                 "vlessUrl": s["vlessUrl"],
             })
-            if len(servers) >= 30:
+            if len(servers) >= MAX_SERVERS:
                 break
 
     os.makedirs("data", exist_ok=True)

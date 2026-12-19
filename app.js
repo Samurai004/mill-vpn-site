@@ -31,11 +31,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const copyIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke-linecap="round"/></svg>';
 
   const COUNTRY_NAME_TO_CODE = {
-    'сша': 'us', 'германия': 'de', 'нидерланды': 'nl', 'финляндия': 'fi',
-    'израиль': 'il', 'албания': 'al', 'южная корея': 'kr', 'гонконг': 'hk',
-    'франция': 'fr', 'великобритания': 'gb', 'канада': 'ca', 'япония': 'jp',
-    'сингапур': 'sg', 'польша': 'pl', 'швеция': 'se', 'турция': 'tr'
+    'нидерланды': 'nl', 'германия': 'de', 'финляндия': 'fi', 'эстония': 'ee',
+    'швеция': 'se', 'польша': 'pl', 'франция': 'fr', 'великобритания': 'gb',
+    'италия': 'it', 'испания': 'es', 'швейцария': 'ch', 'австрия': 'at',
+    'бельгия': 'be', 'болгария': 'bg', 'хорватия': 'hr', 'кипр': 'cy',
+    'чехия': 'cz', 'дания': 'dk', 'греция': 'gr', 'венгрия': 'hu',
+    'ирландия': 'ie', 'исландия': 'is', 'латвия': 'lv', 'литва': 'lt',
+    'люксембург': 'lu', 'мальта': 'mt', 'молдова': 'md', 'монако': 'mc',
+    'норвегия': 'no', 'португалия': 'pt', 'румыния': 'ro', 'сербия': 'rs',
+    'словакия': 'sk', 'словения': 'si', 'украина': 'ua', 'албания': 'al',
+    'северная македония': 'mk', 'босния и герцеговина': 'ba', 'черногория': 'me',
+    'косово': 'xk', 'андорра': 'ad', 'сан-марино': 'sm', 'лихтенштейн': 'li',
+    'ватикан': 'va', 'гибралтар': 'gi', 'остров мэн': 'im', 'джерси': 'je',
+    'гернси': 'gg', 'фарерские острова': 'fo', 'аландские острова': 'ax',
+    'беларусь': 'by', 'армения': 'am', 'азербайджан': 'az', 'грузия': 'ge',
+    'казахстан': 'kz', 'киргизия': 'kg', 'таджикистан': 'tj', 'туркменистан': 'tm',
+    'узбекистан': 'uz', 'турция': 'tr'
   };
+
+  const ALLOWED_COUNTRY_CODES = new Set([
+    'al', 'ad', 'at', 'by', 'be', 'ba', 'bg', 'hr', 'cy', 'cz', 'dk', 'ee',
+    'fi', 'fr', 'de', 'gr', 'hu', 'is', 'ie', 'it', 'xk', 'lv', 'li', 'lt',
+    'lu', 'mt', 'md', 'mc', 'me', 'nl', 'mk', 'no', 'pl', 'pt', 'ro', 'sm',
+    'rs', 'sk', 'si', 'es', 'se', 'ch', 'ua', 'gb', 'va', 'gi', 'im', 'je',
+    'gg', 'fo', 'ax', 'am', 'az', 'ge', 'kz', 'kg', 'tj', 'tm', 'uz', 'tr'
+  ]);
 
   function normalizeCountryCode(value) {
     const raw = String(value == null ? '' : value).trim().toLowerCase();
@@ -74,7 +94,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const resp = await fetch('data/servers.json');
       const data = await resp.json();
-      serversData = data.servers || [];
+      const allServers = Array.isArray(data.servers) ? data.servers : [];
+      serversData = allServers.filter(s => ALLOWED_COUNTRY_CODES.has(resolveCountryCode(s)));
       if (data.updatedAt) {
         const date = new Date(data.updatedAt);
         if (!isNaN(date.getTime())) {
