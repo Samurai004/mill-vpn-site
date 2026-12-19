@@ -435,6 +435,72 @@ def parse_vless(url, allow_ws_tls=False):
         return None
 
 
+def safe_fragment_name(fragment):
+    if not fragment:
+        return ""
+    try:
+        decoded = urllib.parse.unquote(fragment, errors="ignore")
+    except Exception:
+        decoded = fragment
+    decoded = decoded.replace("|", "-")
+    decoded = re.sub(r"[^A-Za-z0-9._-]+", "-", decoded)
+    decoded = re.sub(r"-{2,}", "-", decoded).strip("-._")
+    return decoded
+
+
+def normalize_vless_url(url, safe_name=None):
+    try:
+        if not isinstance(url, str) or not url.startswith("vless://"):
+            return None
+        rest = url[8:]
+        if "#" in rest:
+            body, fragment = rest.split("#", 1)
+        else:
+            body, fragment = rest, ""
+        if "?" in body:
+            base, query = body.split("?", 1)
+        else:
+            base, query = body, ""
+        if "@" not in base:
+            return None
+
+        params = {}
+        if query:
+            for k, v in urllib.parse.parse_qsl(query, keep_blank_values=True):
+                key = k.lower()
+                if key not in params:
+                    params[key] = v
+
+        security = params.get("security", "").strip().lower()
+        if security == "reality":
+            pbk = params.get("pbk", "").strip()
+            sni = params.get("sni", "").strip()
+            if not pbk or not sni:
+                return None
+            if not params.get("fp", "").strip():
+                params["fp"] = "chrome"
+            if not params.get("spx", "").strip():
+                params["spx"] = "/"
+            if "sid" not in params:
+                params["sid"] = ""
+            net_type = params.get("type", "tcp").strip().lower()
+            if net_type == "raw":
+                net_type = "tcp"
+            if net_type == "tcp" and not params.get("flow", "").strip():
+                params["flow"] = "xtls-rprx-vision"
+
+        name = safe_fragment_name(safe_name)
+        if not name:
+            name = safe_fragment_name(fragment)
+        if not name:
+            name = "MillVPN"
+
+        normalized_query = urllib.parse.urlencode(params)
+        return f"vless://{base}?{normalized_query}#{name}"
+    except Exception:
+        return None
+
+
 def is_public_ip(ip_str):
     try:
         ip = ipaddress.ip_address(ip_str)
@@ -1024,6 +1090,7 @@ def main():
         used_ids = set()
         name_counts = {}
         country_counts = {}
+        fragment_counts = {}
         for s in live:
             geo = s.get("_geo")
             code = s.get("_code")
@@ -1051,6 +1118,14 @@ def main():
             idx = name_counts[base_name]
             name = base_name if idx == 1 else f"{base_name} #{idx}"
 
+            cc_label = "UK" if code == "gb" else code.upper()
+            next_fragment_idx = fragment_counts.get(code, 0) + 1
+            safe_name = f"MillVPN-{cc_label}-{next_fragment_idx:02d}"
+            vless_url = normalize_vless_url(s.get("vlessUrl", ""), safe_name)
+            if not vless_url:
+                continue
+            fragment_counts[code] = next_fragment_idx
+
             sid_seed = f"{code}-{s['host']}-{s['port']}-{s.get('net', 'tcp')}"
             server_id = f"{code}-{abs(hash(sid_seed)) % 10000}"
             while server_id in used_ids:
@@ -1069,7 +1144,7 @@ def main():
                 "security": s.get("security", "reality"),
                 "ping": s["ping"],
                 "status": "Online",
-                "vlessUrl": s["vlessUrl"],
+                "vlessUrl": vless_url,
             })
             if len(servers) >= MAX_SERVERS:
                 break
