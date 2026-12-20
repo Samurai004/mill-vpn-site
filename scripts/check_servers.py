@@ -35,14 +35,6 @@ TEST_PATH = "/generate_204"
 TEST_TIMEOUT = 4.0
 TEST_OK_STATUSES = (200, 204)
 
-ALLOWED_HTTPS_PORT = 443
-ALLOWED_SNI_DOMAINS = (
-    "yahoo.com", "microsoft.com", "apple.com", "google.com", "samsung.com",
-    "amd.com", "nvidia.com", "intel.com", "cisco.com", "vk.com",
-    "yandex.ru", "dzen.ru", "ozon.ru", "wildberries.ru", "sberbank.ru",
-    "tbank.ru", "max.ru", "mail.ru", "gosuslugi.ru",
-)
-
 UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
 HEX_RE = re.compile(r'^[0-9a-fA-F]+$')
 IPV4_RE = re.compile(r'^\d{1,3}(?:\.\d{1,3}){3}$')
@@ -311,13 +303,6 @@ def valid_pbk(pbk):
         return False
 
 
-def is_allowed_sni(sni):
-    host = (sni or "").strip().lower().rstrip(".")
-    if not host or " " in host:
-        return False
-    return any(host == domain or host.endswith("." + domain) for domain in ALLOWED_SNI_DOMAINS)
-
-
 def is_cloudflare_host(host):
     if not IPV4_RE.match(host):
         return False
@@ -372,8 +357,6 @@ def parse_vless(url, allow_ws_tls=False):
         if is_cloudflare_host(host):
             return None
         port = int(port_str)
-        if port != ALLOWED_HTTPS_PORT:
-            return None
 
         params = {}
         if query:
@@ -390,8 +373,6 @@ def parse_vless(url, allow_ws_tls=False):
 
         sni = params.get("sni", "").strip()
         if not sni or " " in sni:
-            return None
-        if not is_allowed_sni(sni):
             return None
 
         flow = params.get("flow", "").strip()
@@ -491,13 +472,6 @@ def normalize_vless_url(url, safe_name=None):
                     params[key] = v
 
         security = params.get("security", "").strip().lower()
-        net_type = params.get("type", "tcp").strip().lower()
-        if net_type == "raw":
-            net_type = "tcp"
-        if net_type == "tcp":
-            params.pop("host", None)
-        if (params.get("fp") or "").strip().lower() == "random":
-            params["fp"] = "chrome"
         if security == "reality":
             pbk = params.get("pbk", "").strip()
             sni = params.get("sni", "").strip()
@@ -509,6 +483,11 @@ def normalize_vless_url(url, safe_name=None):
                 params["spx"] = "/"
             if "sid" not in params:
                 params["sid"] = ""
+            net_type = params.get("type", "tcp").strip().lower()
+            if net_type == "raw":
+                net_type = "tcp"
+            if net_type == "tcp" and not params.get("flow", "").strip():
+                params["flow"] = "xtls-rprx-vision"
 
         name = safe_fragment_name(safe_name)
         if not name:
@@ -723,12 +702,6 @@ def build_xray_config(batch):
             "protocol": "socks",
             "settings": {"udp": True},
         })
-        user = {
-            "id": cand["uuid"],
-            "encryption": "none",
-        }
-        if cand.get("flow"):
-            user["flow"] = cand["flow"]
         outbounds.append({
             "tag": f"out_{i}",
             "protocol": "vless",
@@ -736,7 +709,11 @@ def build_xray_config(batch):
                 "vnext": [{
                     "address": cand["host"],
                     "port": cand["port"],
-                    "users": [user],
+                    "users": [{
+                        "id": cand["uuid"],
+                        "flow": cand["flow"],
+                        "encryption": "none",
+                    }],
                 }]
             },
             "streamSettings": build_stream_settings(cand),
