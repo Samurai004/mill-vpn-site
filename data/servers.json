@@ -13,7 +13,7 @@
       "security": "reality",
       "ping": 86,
       "status": "Online",
-      "vlessUrl": "vless://8892e34a-339b-4526-b88d-cf68c516231c@152.70.58.201:443?security=reality&encryption=none&pbk=Hg_ivwbClYmR-SEHdoGgq4yEk6ltbjS5c4yiQRa4_28&headertype=none&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.nvidia.com&sid=52c723e0fad49689&spx=%2F#MillVPN-NL-01"
+      "vlessUrl": "vless://8892e34a-339b-4526-b88d-cf68c516231c@152.70.58.201:443?security=reality&encryption=none&pbk=Hg_ivwbClYmR-SEHdoGgq4yEk6ltbjS5c4yiQRa4_28&headertype=none&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.nvidia.com&sid=52c723e0fad49689#MillVPN-NL-01"
     },
     {
       "id": "de-2401",
@@ -27,7 +27,7 @@
       "security": "reality",
       "ping": 93,
       "status": "Online",
-      "vlessUrl": "vless://9015f0bc-2053-4ca1-9b9b-a018b97b32d2@144.31.125.60:443?security=reality&encryption=none&pbk=SVgtyuD9khylgHuB0treGekxVSHPOS-wPZTNHUf6zj8&headertype=none&type=tcp&flow=xtls-rprx-vision&sni=www.intel.com&sid=85c86a9863&fp=chrome&spx=%2F#MillVPN-DE-01"
+      "vlessUrl": "vless://9015f0bc-2053-4ca1-9b9b-a018b97b32d2@144.31.125.60:443?security=reality&encryption=none&pbk=SVgtyuD9khylgHuB0treGekxVSHPOS-wPZTNHUf6zj8&headertype=none&type=tcp&flow=xtls-rprx-vision&sni=www.intel.com&sid=85c86a9863&fp=chrome#MillVPN-DE-01"
     },
     {
       "id": "nl-7335",
@@ -41,7 +41,7 @@
       "security": "reality",
       "ping": 96,
       "status": "Online",
-      "vlessUrl": "vless://301d514e-4aa0-47b0-ba44-a0cb891cd52f@2.59.183.167:443?encryption=none&pbk=OZVjfQBboTDTBw0baMFqzVPsVUI4FNQmspTEb0b0zW4&security=reality&sid=a1b2c3d4&sni=www.samsung.com&type=tcp&fp=chrome&spx=%2F#MillVPN-NL-02"
+      "vlessUrl": "vless://301d514e-4aa0-47b0-ba44-a0cb891cd52f@2.59.183.167:443?encryption=none&pbk=OZVjfQBboTDTBw0baMFqzVPsVUI4FNQmspTEb0b0zW4&security=reality&sid=a1b2c3d4&sni=www.samsung.com&type=tcp&fp=chrome#MillVPN-NL-02"
     },
     {
       "id": "fr-8570",
@@ -55,7 +55,7 @@
       "security": "reality",
       "ping": 97,
       "status": "Online",
-      "vlessUrl": "vless://b81b4d1b-7f20-48f1-82dc-d24bef898cab@161.97.160.224:443?security=reality&encryption=none&pbk=33zaT3jHXjtynSQ0Ucw9bK92-XH2zolJmuIeZ1XyZB0&headertype=none&type=tcp&flow=xtls-rprx-vision&sni=passport.yandex.ru&sid=e6&fp=chrome&spx=%2F#MillVPN-FR-01"
+      "vlessUrl": "vless://b81b4d1b-7f20-48f1-82dc-d24bef898cab@161.97.160.224:443?security=reality&encryption=none&pbk=33zaT3jHXjtynSQ0Ucw9bK92-XH2zolJmuIeZ1XyZB0&headertype=none&type=tcp&flow=xtls-rprx-vision&sni=passport.yandex.ru&sid=e6&fp=chrome#MillVPN-FR-01"
     },
     {
       "id": "nl-8566",
@@ -69,7 +69,7 @@
       "security": "reality",
       "ping": 104,
       "status": "Online",
-      "vlessUrl": "vless://9c9465c1-8795-4635-b8cd-33a5fd9b60c8@176.65.151.208:443?security=reality&encryption=none&pbk=Uqs9W1_WorAPlf9CH7VjDVeL_4DMgPsG-92-sCBsRSg&headertype=&fp=chrome&type=tcp&sni=www.microsoft.com&spx=%2F&sid=#MillVPN-NL-03"
+      "vlessUrl": "vless://9c9465c1-8795-4635-b8cd-33a5fd9b60c8@176.65.151.208:443?security=reality&encryption=none&pbk=Uqs9W1_WorAPlf9CH7VjDVeL_4DMgPsG-92-sCBsRSg&fp=chrome&type=tcp&sni=www.microsoft.com#MillVPN-NL-03"
     },
     {
       "id": "tr-6414",
@@ -83,7 +83,7 @@
       "security": "reality",
       "ping": 551,
       "status": "Online",
-      "vlessUrl": "vless://07d78cd3-611b-45d9-a6fe-f167f4376940@77.92.157.140:443?security=reality&encryption=none&pbk=0yW5mXPaqjGM3mB9MXvGiR-reByjKFFFzuDrr6zb4Ck&headertype=none&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=wwwqa.microsoft.com&sid=69b5e8164bb0a4&spx=%2F#MillVPN-TR-01"
+      "vlessUrl": "vless://07d78cd3-611b-45d9-a6fe-f167f4376940@77.92.157.140:443?security=reality&encryption=none&pbk=0yW5mXPaqjGM3mB9MXvGiR-reByjKFFFzuDrr6zb4Ck&headertype=none&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=wwwqa.microsoft.com&sid=69b5e8164bb0a4#MillVPN-TR-01"
     }
   ]
 }
