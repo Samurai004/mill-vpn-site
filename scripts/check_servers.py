@@ -477,17 +477,18 @@ def normalize_vless_url(url, safe_name=None):
             sni = params.get("sni", "").strip()
             if not pbk or not sni:
                 return None
-            if not params.get("fp", "").strip():
-                params["fp"] = "chrome"
-            if not params.get("spx", "").strip():
-                params["spx"] = "/"
-            if "sid" not in params:
-                params["sid"] = ""
-            net_type = params.get("type", "tcp").strip().lower()
-            if net_type == "raw":
-                net_type = "tcp"
-            if net_type == "tcp" and not params.get("flow", "").strip():
-                params["flow"] = "xtls-rprx-vision"
+            params.pop("spx", None)
+
+        fp = params.get("fp", "").strip()
+        if not fp or fp.lower() == "random":
+            params["fp"] = "chrome"
+
+        params.pop("spx", None)
+        params = {
+            key: value
+            for key, value in params.items()
+            if str(value).strip() != ""
+        }
 
         name = safe_fragment_name(safe_name)
         if not name:
