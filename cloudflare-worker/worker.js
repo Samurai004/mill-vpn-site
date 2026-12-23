@@ -58,6 +58,9 @@ function parseIPv4(host) {
     if (!/^\d{1,3}$/.test(part)) {
       return null;
     }
+    if (part.length > 1 && part[0] === '0') {
+      return null;
+    }
     const value = Number(part);
     if (value < 0 || value > 255) {
       return null;
@@ -103,46 +106,90 @@ function isBlockedIPv4(octets) {
 }
 
 function isBlockedIPv6(host) {
-  const value = String(host || '').toLowerCase();
-  if (!value.includes(':')) {
+  let value = String(host || '').toLowerCase();
+  if (!value.includes(':') || !/^[0-9a-f:.]+$/.test(value)) {
     return true;
   }
-  if (!/^[0-9a-f:.]+$/.test(value)) {
+
+  if (value.includes('.')) {
+    const lastColon = value.lastIndexOf(':');
+    const octets = parseIPv4(value.slice(lastColon + 1));
+    if (!octets) {
+      return true;
+    }
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    value = `${value.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const doubleColon = value.indexOf('::');
+  let parts;
+  if (doubleColon >= 0) {
+    if (value.indexOf('::', doubleColon + 2) >= 0) {
+      return true;
+    }
+    const left = value.slice(0, doubleColon);
+    const right = value.slice(doubleColon + 2);
+    const head = left ? left.split(':') : [];
+    const tail = right ? right.split(':') : [];
+    if (head.length + tail.length > 8) {
+      return true;
+    }
+    parts = [
+      ...head,
+      ...Array(8 - head.length - tail.length).fill('0'),
+      ...tail,
+    ];
+  } else {
+    parts = value.split(':');
+    if (parts.length !== 8) {
+      return true;
+    }
+  }
+
+  const hextets = [];
+  for (const part of parts) {
+    if (!/^[0-9a-f]{1,4}$/.test(part)) {
+      return true;
+    }
+    hextets.push(parseInt(part, 16));
+  }
+
+  if (hextets.every((part) => part === 0)) {
     return true;
   }
   if (
-    value === '::' ||
-    value === '::1' ||
-    value === '0:0:0:0:0:0:0:0' ||
-    value === '0:0:0:0:0:0:0:1'
+    hextets.slice(0, 5).every((part) => part === 0) &&
+    hextets[5] === 0xffff
   ) {
+    return isBlockedIPv4([
+      (hextets[6] >> 8) & 255,
+      hextets[6] & 255,
+      (hextets[7] >> 8) & 255,
+      hextets[7] & 255,
+    ]);
+  }
+  if (hextets.slice(0, 6).every((part) => part === 0)) {
+    if (hextets[6] === 0 && hextets[7] === 1) {
+      return true;
+    }
+    return isBlockedIPv4([
+      (hextets[6] >> 8) & 255,
+      hextets[6] & 255,
+      (hextets[7] >> 8) & 255,
+      hextets[7] & 255,
+    ]);
+  }
+
+  const first = hextets[0];
+  if ((first & 0xfe00) === 0xfc00) {
     return true;
   }
-  const first = value.split(':')[0];
-  if (first.startsWith('fc') || first.startsWith('fd')) {
+  if ((first & 0xffc0) === 0xfe80) {
     return true;
   }
-  if (
-    first.startsWith('fe8') ||
-    first.startsWith('fe9') ||
-    first.startsWith('fea') ||
-    first.startsWith('feb')
-  ) {
+  if ((first & 0xff00) === 0xff00) {
     return true;
-  }
-  if (first.startsWith('ff')) {
-    return true;
-  }
-  const mappedDotted = value.match(/^::(?:ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (mappedDotted) {
-    const octets = parseIPv4(mappedDotted[1]);
-    return !octets || isBlockedIPv4(octets);
-  }
-  const mappedHex = value.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (mappedHex) {
-    const hi = parseInt(mappedHex[1], 16);
-    const lo = parseInt(mappedHex[2], 16);
-    return isBlockedIPv4([(hi >> 8) & 255, hi & 255, (lo >> 8) & 255, lo & 255]);
   }
   return false;
 }
@@ -226,6 +273,9 @@ function parseTarget(raw) {
       return null;
     }
     return { hostname, port };
+  }
+  if (/^[0-9.]+$/.test(hostname)) {
+    return null;
   }
   if (hostname.includes(':')) {
     if (isBlockedIPv6(hostname)) {
