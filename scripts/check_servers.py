@@ -26,10 +26,10 @@ FALLBACK_SOURCES = [
 ]
 
 BASE_PORT = 25000
-MAX_TCP_OPEN = 400
-MAX_TCP_SCAN = 2500
+MAX_TCP_OPEN = 800
+MAX_TCP_SCAN = 4500
 TCP_CONCURRENCY = 60
-MIN_VERIFIED_SERVERS = 3
+MIN_VERIFIED_SERVERS = 2
 MAX_LIVE_TARGET = 40
 MAX_REALITY = 10
 MAX_WS_TLS = 10
@@ -579,7 +579,7 @@ def resolve_ipv4(host):
 
 def check_tcp(cand):
     try:
-        sock = socket.create_connection((cand["host"], cand["port"]), timeout=0.8)
+        sock = socket.create_connection((cand["host"], cand["port"]), timeout=1.5)
         sock.close()
         return cand
     except Exception:
@@ -588,9 +588,11 @@ def check_tcp(cand):
 
 def tcp_precheck(candidates):
     opened = []
+    pool = list(candidates)
+    random.shuffle(pool)
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=TCP_CONCURRENCY)
     try:
-        futures = [executor.submit(check_tcp, c) for c in candidates[:MAX_TCP_SCAN]]
+        futures = [executor.submit(check_tcp, c) for c in pool[:MAX_TCP_SCAN]]
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             if result:
@@ -1273,10 +1275,10 @@ def main():
     if len(servers) < MIN_VERIFIED_SERVERS:
         previous = load_previous_servers(out_path)
         previous_servers = previous.get("servers") if previous else None
-        if has_real_servers(previous_servers) and is_fresh(previous.get("updatedAt")):
+        if has_real_servers(previous_servers):
             print(
                 f"Only {len(servers)} verified servers found (need {MIN_VERIFIED_SERVERS}). "
-                "Keeping previous live servers from data/servers.json (still fresh).",
+                "Keeping previous live servers from data/servers.json.",
                 flush=True,
             )
             return
@@ -1285,7 +1287,7 @@ def main():
             print("No verified servers. Falling back to default servers.", flush=True)
         else:
             print(
-                f"Only {len(servers)} verified servers found, but previous data is missing/stale. "
+                f"Only {len(servers)} verified servers found, but previous live servers are missing. "
                 "Saving found servers anyway.",
                 flush=True,
             )

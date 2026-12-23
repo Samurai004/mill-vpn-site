@@ -1,6 +1,8 @@
 name: Update Servers Database
 
 on:
+  schedule:
+    - cron: '30 * * * *' # Backup hourly run at minute 30 (UTC)
   workflow_dispatch: # Allow manual trigger
 
 jobs:
