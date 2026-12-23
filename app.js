@@ -104,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const VIEWS_SESSION_KEY = 'millvpn_views_session';
   const VIEWS_CACHE_KEY = 'millvpn_views_last';
+  const VIEWS_LOCAL_KEY = 'millvpn_views_local';
 
   async function fetchCounterJson(url, options) {
     const controller = new AbortController();
@@ -133,12 +134,86 @@ document.addEventListener('DOMContentLoaded', () => {
     return Number.isFinite(value) ? value : null;
   }
 
-  async function fallbackCounterRequest(isUp) {
-    const { workspace, counter } = COUNTERAPI_CONFIG;
-    const url = `https://abacus.jasoncameron.dev/${isUp ? 'hit' : 'get'}/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
-    const data = await fetchCounterJson(url);
+  function jsonpCounterRequest(path) {
+    return new Promise(resolve => {
+      if (typeof document === 'undefined' || !document.head) {
+        resolve(null);
+        return;
+      }
+      const cbName = `__millViewsCb_${Date.now()}_${Math.floor(Math.random() * 1e5)}`;
+      const script = document.createElement('script');
+      let settled = false;
+      let timer = null;
+
+      const cleanup = () => {
+        if (timer) clearTimeout(timer);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      };
+
+      window[cbName] = data => {
+        const raw = data && typeof data === 'object' && data.value != null ? data.value : data;
+        const value = Number(raw);
+        finish(Number.isFinite(value) ? value : null);
+      };
+
+      script.onerror = () => finish(null);
+      timer = setTimeout(() => finish(null), 6000);
+      script.src = `https://abacus.jasoncameron.dev/${path}?callback=${cbName}`;
+      script.async = true;
+      document.head.appendChild(script);
+    });
+  }
+
+  function parseAbacusValue(data) {
     const value = Number(data && data.value);
     return Number.isFinite(value) ? value : null;
+  }
+
+  async function fallbackCounterRequest(isUp) {
+    const { workspace, counter } = COUNTERAPI_CONFIG;
+    const base = `https://abacus.jasoncameron.dev`;
+    const getUrl = `${base}/get/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
+    const hitUrl = `${base}/hit/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
+
+    if (!isUp) {
+      const got = parseAbacusValue(await fetchCounterJson(getUrl));
+      if (got != null) return got;
+    }
+
+    const hit = parseAbacusValue(await fetchCounterJson(hitUrl));
+    if (hit != null) return hit;
+
+    const jsonpHit = await jsonpCounterRequest(`hit/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`);
+    if (jsonpHit != null) return jsonpHit;
+
+    if (!isUp) {
+      const jsonpGet = await jsonpCounterRequest(`get/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`);
+      if (jsonpGet != null) return jsonpGet;
+    }
+
+    return null;
+  }
+
+  function localCounterValue(isFirstVisit) {
+    try {
+      let current = Number(localStorage.getItem(VIEWS_LOCAL_KEY));
+      if (!Number.isFinite(current) || current < 0) current = 0;
+      if (isFirstVisit) {
+        current += 1;
+        localStorage.setItem(VIEWS_LOCAL_KEY, String(current));
+      }
+      return current > 0 ? current : 1;
+    } catch (e) {
+      return 1;
+    }
   }
 
   function showViews(value) {
@@ -170,8 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (value == null) {
-      viewsBadge.classList.add('is-hidden');
-      return;
+      value = localCounterValue(isFirstVisit);
     }
 
     try {
