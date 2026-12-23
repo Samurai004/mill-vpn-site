@@ -26,8 +26,10 @@ FALLBACK_SOURCES = [
 ]
 
 BASE_PORT = 25000
-MAX_TCP_OPEN = 1500
-MAX_TCP_SCAN = 8000
+MAX_TCP_OPEN = 400
+MAX_TCP_SCAN = 2500
+TCP_CONCURRENCY = 60
+MIN_VERIFIED_SERVERS = 3
 MAX_LIVE_TARGET = 40
 MAX_REALITY = 10
 MAX_WS_TLS = 10
@@ -586,7 +588,7 @@ def check_tcp(cand):
 
 def tcp_precheck(candidates):
     opened = []
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=60)
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=TCP_CONCURRENCY)
     try:
         futures = [executor.submit(check_tcp, c) for c in candidates[:MAX_TCP_SCAN]]
         for future in concurrent.futures.as_completed(futures):
@@ -1268,14 +1270,25 @@ def main():
     os.makedirs("data", exist_ok=True)
     out_path = os.path.join("data", "servers.json")
 
-    if not servers:
+    if len(servers) < MIN_VERIFIED_SERVERS:
         previous = load_previous_servers(out_path)
         previous_servers = previous.get("servers") if previous else None
         if has_real_servers(previous_servers) and is_fresh(previous.get("updatedAt")):
-            print("Keeping previous live servers from data/servers.json (still fresh).", flush=True)
+            print(
+                f"Only {len(servers)} verified servers found (need {MIN_VERIFIED_SERVERS}). "
+                "Keeping previous live servers from data/servers.json (still fresh).",
+                flush=True,
+            )
             return
-        servers = DEFAULT_SERVERS
-        print("No verified servers. Falling back to default servers.", flush=True)
+        if not servers:
+            servers = DEFAULT_SERVERS
+            print("No verified servers. Falling back to default servers.", flush=True)
+        else:
+            print(
+                f"Only {len(servers)} verified servers found, but previous data is missing/stale. "
+                "Saving found servers anyway.",
+                flush=True,
+            )
 
     output = {
         "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
