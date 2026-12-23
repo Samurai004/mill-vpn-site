@@ -22,10 +22,12 @@ PRIORITY_SOURCES = [
 
 FALLBACK_SOURCES = [
     "https://cdn.jsdelivr.net/gh/barry-far/V2ray-Config@main/All_Configs_Sub.txt",
+    "https://cdn.jsdelivr.net/gh/SoliSpirit/v2ray-configs@main/all_configs.txt",
 ]
 
 BASE_PORT = 25000
-MAX_TCP_OPEN = 240
+MAX_TCP_OPEN = 1500
+MAX_TCP_SCAN = 8000
 MAX_LIVE_TARGET = 40
 MAX_REALITY = 10
 MAX_WS_TLS = 10
@@ -327,6 +329,17 @@ def is_cloudflare_host(host):
     return False
 
 
+def is_ip_literal(host):
+    value = (host or "").strip().strip("[]")
+    if not value:
+        return False
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
 def parse_vless(url, allow_ws_tls=False):
     try:
         if not url.startswith("vless://"):
@@ -418,6 +431,10 @@ def parse_vless(url, allow_ws_tls=False):
             }
 
         if security == "tls" and net_type == "ws" and allow_ws_tls:
+            if port != 443:
+                return None
+            if is_ip_literal(host) or "." not in host:
+                return None
             return {
                 "host": host,
                 "port": port,
@@ -489,6 +506,18 @@ def normalize_vless_url(url, safe_name=None):
             params.pop("spx", None)
 
         if net_type == "ws":
+            params.pop("allowinsecure", None)
+            params.pop("insecure", None)
+            if security == "tls":
+                host_port = base.rsplit("@", 1)[-1]
+                if host_port.startswith("[") or ":" not in host_port:
+                    return None
+                base_host, base_port = host_port.rsplit(":", 1)
+                if not base_port.isdigit() or int(base_port) != 443:
+                    return None
+                base_host = base_host.strip().lower()
+                if is_ip_literal(base_host) or "." not in base_host:
+                    return None
             params.pop("flow", None)
             sni = params.get("sni", "").strip()
             host = params.get("host", "").strip()
@@ -559,7 +588,7 @@ def tcp_precheck(candidates):
     opened = []
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=60)
     try:
-        futures = [executor.submit(check_tcp, c) for c in candidates[:600]]
+        futures = [executor.submit(check_tcp, c) for c in candidates[:MAX_TCP_SCAN]]
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             if result:
@@ -1074,11 +1103,21 @@ def main():
         geoip = fetch_geoip_bulk(ip_queries)
 
         for cand in tcp_open:
+            is_ws_tls = cand.get("net") == "ws" and cand.get("security") == "tls"
             ip = cand.get("_ip")
             geo = geoip.get(ip) if ip else None
+            code = (geo.get("countryCode") or "").strip().lower() if geo else ""
+            if is_ws_tls:
+                if geo and code:
+                    cand["_geo"] = geo
+                    cand["_code"] = code
+                else:
+                    cand["_geo"] = {"country": "CDN", "city": ""}
+                    cand["_code"] = "eu"
+                xray_candidates.append(cand)
+                continue
             if not geo:
                 continue
-            code = (geo.get("countryCode") or "").strip().lower()
             if code not in ALLOWED_COUNTRY_CODES:
                 continue
             cand["_geo"] = geo
