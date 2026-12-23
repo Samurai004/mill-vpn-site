@@ -27,7 +27,9 @@ FALLBACK_SOURCES = [
 BASE_PORT = 25000
 MAX_TCP_OPEN = 240
 MAX_LIVE_TARGET = 40
-MAX_SERVERS = 40
+MAX_REALITY = 10
+MAX_WS_TLS = 10
+MAX_SERVERS = MAX_REALITY + MAX_WS_TLS
 BATCH_SIZE = 40
 TEST_HOST = "www.gstatic.com"
 TEST_PORT = 443
@@ -372,6 +374,8 @@ def parse_vless(url, allow_ws_tls=False):
         security = params.get("security", "").lower()
 
         sni = params.get("sni", "").strip()
+        if not sni and security == "tls" and net_type == "ws":
+            sni = params.get("host", "").strip()
         if not sni or " " in sni:
             return None
 
@@ -443,8 +447,9 @@ def safe_fragment_name(fragment):
     except Exception:
         decoded = fragment
     decoded = decoded.replace("|", "-")
-    decoded = re.sub(r"[^A-Za-z0-9._-]+", "-", decoded)
-    decoded = re.sub(r"-{2,}", "-", decoded).strip("-._")
+    decoded = re.sub(r"[^A-Za-z0-9._\[\]\- ]+", "-", decoded)
+    decoded = re.sub(r"-{2,}", "-", decoded)
+    decoded = re.sub(r"\s+", " ", decoded).strip("-._ ")
     return decoded
 
 
@@ -472,12 +477,29 @@ def normalize_vless_url(url, safe_name=None):
                     params[key] = v
 
         security = params.get("security", "").strip().lower()
+        net_type = params.get("type", "tcp").strip().lower()
+        if net_type == "raw":
+            net_type = "tcp"
+
         if security == "reality":
             pbk = params.get("pbk", "").strip()
             sni = params.get("sni", "").strip()
             if not pbk or not sni:
                 return None
             params.pop("spx", None)
+
+        if net_type == "ws":
+            params.pop("flow", None)
+            sni = params.get("sni", "").strip()
+            host = params.get("host", "").strip()
+            if not sni and host:
+                params["sni"] = host
+            elif not host and sni:
+                params["host"] = sni
+            if not params.get("path", "").strip():
+                params["path"] = "/"
+
+        params.pop("headertype", None)
 
         fp = params.get("fp", "").strip()
         if not fp or fp.lower() == "random":
@@ -497,7 +519,8 @@ def normalize_vless_url(url, safe_name=None):
             name = "MillVPN"
 
         normalized_query = urllib.parse.urlencode(params)
-        return f"vless://{base}?{normalized_query}#{name}"
+        encoded_name = urllib.parse.quote(name, safe="[]-._")
+        return f"vless://{base}?{normalized_query}#{encoded_name}"
     except Exception:
         return None
 
@@ -712,7 +735,7 @@ def build_xray_config(batch):
                     "port": cand["port"],
                     "users": [{
                         "id": cand["uuid"],
-                        "flow": cand["flow"],
+                        "flow": "" if cand.get("net") == "ws" else cand.get("flow", ""),
                         "encryption": "none",
                     }],
                 }]
@@ -1026,7 +1049,7 @@ def main():
     priority_candidates.sort(key=lambda c: 0 if c["security"] == "reality" else 1)
     candidates.extend(priority_candidates)
     priority_count = len(candidates)
-    candidates.extend(collect_candidates(fallback_urls, False))
+    candidates.extend(collect_candidates(fallback_urls, True))
     print(f"Candidates: {priority_count} from RU priority, {len(candidates) - priority_count} from fallback (total {len(candidates)}).", flush=True)
 
     tcp_open = tcp_precheck(candidates)
@@ -1069,20 +1092,60 @@ def main():
         )
 
     live = []
+
+    def live_counts(items):
+        reality_count = sum(1 for s in items if s.get("security") == "reality")
+        ws_tls_count = sum(
+            1 for s in items
+            if s.get("security") == "tls" and s.get("net") == "ws"
+        )
+        return reality_count, ws_tls_count
+
+    def prune_live(items):
+        items.sort(key=lambda s: s.get("ping", 999))
+        kept = []
+        reality_count = 0
+        ws_tls_count = 0
+        for s in items:
+            if s.get("security") == "reality":
+                if reality_count < MAX_REALITY:
+                    kept.append(s)
+                    reality_count += 1
+            elif s.get("security") == "tls" and s.get("net") == "ws":
+                if ws_tls_count < MAX_WS_TLS:
+                    kept.append(s)
+                    ws_tls_count += 1
+        return kept
+
     for batch_no, start in enumerate(range(0, len(xray_candidates), BATCH_SIZE), 1):
-        if len(live) >= MAX_LIVE_TARGET:
+        reality_count, ws_tls_count = live_counts(live)
+        if reality_count >= MAX_REALITY and ws_tls_count >= MAX_WS_TLS:
             break
         batch = xray_candidates[start:start + BATCH_SIZE]
-        limit = MAX_LIVE_TARGET - len(live)
+        limit = max(
+            0,
+            (MAX_REALITY - reality_count) + (MAX_WS_TLS - ws_tls_count),
+        )
+        if limit <= 0:
+            break
         live.extend(test_batch(xray_bin, batch, batch_no, limit=limit))
+        live = prune_live(live)
+        reality_count, ws_tls_count = live_counts(live)
         print(
-            f"Live European servers after batch {batch_no}: {len(live)}/{MAX_LIVE_TARGET}",
+            f"Live European servers after batch {batch_no}: "
+            f"{reality_count}/{MAX_REALITY} Reality, "
+            f"{ws_tls_count}/{MAX_WS_TLS} WS+TLS",
             flush=True,
         )
-        if len(live) >= MAX_LIVE_TARGET:
-            print(f"Early stop: reached {len(live)} live European servers.", flush=True)
+        if reality_count >= MAX_REALITY and ws_tls_count >= MAX_WS_TLS:
+            print(
+                f"Early stop: reached {reality_count} Reality and "
+                f"{ws_tls_count} WS+TLS live servers.",
+                flush=True,
+            )
             break
 
+    live = prune_live(live)
     live.sort(key=lambda s: s.get("ping", 999))
     print(f"Live European servers verified: {len(live)}", flush=True)
 
@@ -1092,7 +1155,18 @@ def main():
         name_counts = {}
         country_counts = {}
         fragment_counts = {}
+        type_counts = {}
         for s in live:
+            is_reality = s.get("security") == "reality"
+            is_ws_tls = s.get("security") == "tls" and s.get("net") == "ws"
+            if not is_reality and not is_ws_tls:
+                continue
+            type_label = "Reality" if is_reality else "WS-TLS"
+            type_key = "reality" if is_reality else "ws_tls"
+            type_limit = MAX_REALITY if is_reality else MAX_WS_TLS
+            if type_counts.get(type_key, 0) >= type_limit:
+                continue
+
             geo = s.get("_geo")
             code = s.get("_code")
             if not geo or not code:
@@ -1120,12 +1194,14 @@ def main():
             name = base_name if idx == 1 else f"{base_name} #{idx}"
 
             cc_label = "UK" if code == "gb" else code.upper()
-            next_fragment_idx = fragment_counts.get(code, 0) + 1
-            safe_name = f"MillVPN-{cc_label}-{next_fragment_idx:02d}"
+            fragment_key = (code, type_label)
+            next_fragment_idx = fragment_counts.get(fragment_key, 0) + 1
+            safe_name = f"MillVPN-{cc_label}-{next_fragment_idx:02d} [{type_label}]"
             vless_url = normalize_vless_url(s.get("vlessUrl", ""), safe_name)
             if not vless_url:
                 continue
-            fragment_counts[code] = next_fragment_idx
+            fragment_counts[fragment_key] = next_fragment_idx
+            type_counts[type_key] = type_counts.get(type_key, 0) + 1
 
             sid_seed = f"{code}-{s['host']}-{s['port']}-{s.get('net', 'tcp')}"
             server_id = f"{code}-{abs(hash(sid_seed)) % 10000}"
@@ -1141,7 +1217,7 @@ def main():
                 "host": s["host"],
                 "port": s["port"],
                 "uuid": s["uuid"],
-                "transport": s.get("transport", "TCP / Reality"),
+                "transport": s.get("transport") or ("tcp / Reality" if is_reality else "ws / TLS"),
                 "security": s.get("security", "reality"),
                 "ping": s["ping"],
                 "status": "Online",
