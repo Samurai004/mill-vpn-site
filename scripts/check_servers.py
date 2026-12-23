@@ -23,22 +23,27 @@ PRIORITY_SOURCES = [
 FALLBACK_SOURCES = [
     "https://cdn.jsdelivr.net/gh/barry-far/V2ray-Config@main/All_Configs_Sub.txt",
     "https://cdn.jsdelivr.net/gh/SoliSpirit/v2ray-configs@main/all_configs.txt",
+    "https://cdn.jsdelivr.net/gh/ermaozi/get_subscribe@main/subscribe/v2ray.txt",
+    "https://cdn.jsdelivr.net/gh/peasoft/NoMoreWalls@master/list.txt",
+    "https://cdn.jsdelivr.net/gh/MatinGhanbari/v2ray-configs@main/subscriptions/v2ray/all_sub.txt",
+    "https://cdn.jsdelivr.net/gh/aiboboxx/v2rayfree@main/sub",
 ]
 
 BASE_PORT = 25000
-MAX_TCP_OPEN = 800
-MAX_TCP_SCAN = 4500
+MAX_TCP_OPEN = 1200
+MAX_TCP_SCAN = 6500
 TCP_CONCURRENCY = 60
 MIN_VERIFIED_SERVERS = 2
 MAX_LIVE_TARGET = 40
-MAX_REALITY = 10
-MAX_WS_TLS = 10
+MAX_REALITY = 20
+MAX_WS_TLS = 15
 MAX_SERVERS = MAX_REALITY + MAX_WS_TLS
 BATCH_SIZE = 40
 TEST_HOST = "www.gstatic.com"
 TEST_PORT = 443
 TEST_PATH = "/generate_204"
-TEST_TIMEOUT = 4.0
+TEST_TIMEOUT = 5.5
+MAX_PING = 450
 TEST_OK_STATUSES = (200, 204)
 
 UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
@@ -51,6 +56,15 @@ ALLOWED_COUNTRY_CODES = {
     "lu", "mt", "md", "mc", "me", "nl", "mk", "no", "pl", "pt", "ro", "sm",
     "rs", "sk", "si", "es", "se", "ch", "ua", "gb", "va", "gi", "im", "je",
     "gg", "fo", "ax", "am", "az", "ge", "kz", "kg", "tj", "tm", "uz", "tr",
+    "us", "ca", "mx", "jp", "kr", "sg", "hk", "tw", "mo", "cn", "in", "id",
+    "th", "vn", "my", "ph", "au", "nz", "br", "ar", "cl", "co", "pe", "uy",
+    "py", "bo", "ec", "ve", "cr", "pa", "pr", "do", "gt", "sv", "hn", "ni",
+    "cu", "jm", "tt", "bs", "bb", "bz", "za", "eg", "ng", "iq", "sa", "qa",
+    "ae", "il", "jo", "kw", "bh", "om", "ye", "lb", "sy", "af", "bd", "pk",
+    "lk", "np", "kh", "la", "mm", "mn", "bn", "mv", "tn", "ma", "dz", "ke",
+    "gh", "et", "tz", "ug", "sn", "ci", "cm", "zw", "mz", "ao", "mg", "mu",
+    "sc", "fj", "pg", "gl", "bm", "ky", "vg", "vi", "aw", "cw", "sx", "gf",
+    "re", "mq", "gp", "pf", "nc",
 }
 
 COUNTRY_TRANSLATIONS = {
@@ -840,7 +854,7 @@ def test_batch(xray_bin, batch, batch_no, limit=MAX_LIVE_TARGET):
                     latency = future.result()
                 except Exception:
                     latency = None
-                if latency is not None:
+                if latency is not None and latency <= MAX_PING:
                     cand["ping"] = latency
                     live.append(cand)
                     if len(live) >= limit:
