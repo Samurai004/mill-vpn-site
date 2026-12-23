@@ -4,6 +4,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentCountry = 'all';
   let currentSort = 'ping';
   let searchQuery = '';
+  let cfBridgeEnabled = false;
+
+  const CF_BRIDGE_HOST = 'mill-vpn-bridge.pd9293413.workers.dev';
+  const CF_BRIDGE_PORT = '443';
 
   // DOM elements
   const serversGrid = document.getElementById('serversGrid');
@@ -12,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const batchBar = document.getElementById('batchBar');
   const batchInfo = document.getElementById('batchInfo');
   const buildSubBtn = document.getElementById('buildSubBtn');
+  const cfBridgeToggle = document.getElementById('cfBridgeToggle');
   const toast = document.getElementById('toast');
   const updateBadgeText = document.getElementById('updateBadgeText');
   const statTotal = document.getElementById('statTotal');
@@ -116,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const resp = await fetch(`data/servers.json?t=${Date.now()}`, { cache: 'no-store' });
       const data = await resp.json();
       const allServers = Array.isArray(data.servers) ? data.servers : [];
-      serversData = allServers.filter(s => ALLOWED_COUNTRY_CODES.has(resolveCountryCode(s)));
+      serversData = allServers.filter(s => isWsTlsServer(s) || ALLOWED_COUNTRY_CODES.has(resolveCountryCode(s)));
       if (data.updatedAt) {
         const date = new Date(data.updatedAt);
         if (!isNaN(date.getTime())) {
@@ -179,6 +184,90 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     return badges;
+  }
+
+  function isWsTlsServer(s) {
+    const raw = String((s && s.vlessUrl) || '');
+    const trans = String((s && s.transport) || '').toLowerCase();
+    let type = '';
+    let security = '';
+    if (raw.startsWith('vless://')) {
+      const rest = raw.slice(8);
+      const hashIdx = rest.indexOf('#');
+      const body = hashIdx >= 0 ? rest.slice(0, hashIdx) : rest;
+      const qIdx = body.indexOf('?');
+      if (qIdx >= 0) {
+        const params = new URLSearchParams(body.slice(qIdx + 1));
+        type = String(params.get('type') || '').toLowerCase();
+        security = String(params.get('security') || '').toLowerCase();
+      }
+    }
+    const isWs = type === 'ws' || type === 'websocket' || trans.includes('ws');
+    const isTls = security === 'tls' || (trans.includes('tls') && !trans.includes('reality'));
+    return isWs && isTls;
+  }
+
+  function buildCloudflareBridgeUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.startsWith('vless://')) return rawUrl;
+    const rest = rawUrl.slice(8);
+    const hashIdx = rest.indexOf('#');
+    const fragment = hashIdx >= 0 ? rest.slice(hashIdx) : '';
+    const body = hashIdx >= 0 ? rest.slice(0, hashIdx) : rest;
+    const qIdx = body.indexOf('?');
+    const authority = qIdx >= 0 ? body.slice(0, qIdx) : body;
+    const query = qIdx >= 0 ? body.slice(qIdx + 1) : '';
+    const atIdx = authority.lastIndexOf('@');
+    if (atIdx < 0) return rawUrl;
+    const userinfo = authority.slice(0, atIdx);
+    const hostPort = authority.slice(atIdx + 1);
+
+    let origHost = '';
+    let origPort = '443';
+    if (hostPort.startsWith('[')) {
+      const end = hostPort.indexOf(']');
+      if (end < 0) return rawUrl;
+      origHost = hostPort.slice(1, end);
+      const portPart = hostPort.slice(end + 1);
+      if (portPart.startsWith(':')) origPort = portPart.slice(1) || '443';
+    } else {
+      const colonIdx = hostPort.lastIndexOf(':');
+      if (colonIdx >= 0) {
+        origHost = hostPort.slice(0, colonIdx);
+        origPort = hostPort.slice(colonIdx + 1) || '443';
+      } else {
+        origHost = hostPort;
+      }
+    }
+    if (!origHost) return rawUrl;
+
+    const params = new URLSearchParams(query);
+    const origPath = params.get('path') || '/';
+    const encodedHost = encodeURIComponent(origHost);
+    const target = `${origHost.includes(':') ? `[${encodedHost}]` : encodedHost}:${origPort}`;
+    const bridgePath = `/?target=${target}&orig_path=${encodeURIComponent(origPath)}&ed=2048`;
+
+    params.set('encryption', params.get('encryption') || 'none');
+    params.set('security', 'tls');
+    params.set('type', 'ws');
+    params.set('sni', CF_BRIDGE_HOST);
+    params.set('host', CF_BRIDGE_HOST);
+    params.set('path', bridgePath);
+    params.delete('flow');
+    params.delete('headertype');
+    params.delete('allowinsecure');
+    params.delete('insecure');
+    params.delete('spx');
+    if (!params.get('fp')) params.set('fp', 'chrome');
+
+    return `vless://${userinfo}@${CF_BRIDGE_HOST}:${CF_BRIDGE_PORT}?${params.toString()}${fragment}`;
+  }
+
+  function getEffectiveVlessUrl(server) {
+    const original = server && server.vlessUrl ? server.vlessUrl : '';
+    if (cfBridgeEnabled && isWsTlsServer(server)) {
+      return buildCloudflareBridgeUrl(original);
+    }
+    return original;
   }
 
   function renderFlagMarkup(code) {
@@ -317,6 +406,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const pingClass = ping < 50 ? 'good' : (ping < 120 ? 'medium' : 'bad');
       const isChecked = selectedServerIds.has(s.id) ? 'checked' : '';
       const badges = getProtocolBadges(s);
+      const bridgeActive = cfBridgeEnabled && isWsTlsServer(s);
+      const effectiveUrl = getEffectiveVlessUrl(s);
+      const displayHost = bridgeActive ? CF_BRIDGE_HOST : s.host;
+      const displayBadges = bridgeActive ? [...badges, 'CF Bridge'] : badges;
 
       return `
         <div class="server-card" data-id="${escapeHtml(s.id)}">
@@ -327,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${flagImg}
                 <div class="server-text-wrap">
                   <div class="server-name" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
-                  <div class="server-host">${escapeHtml(maskHost(s.host))}</div>
+                  <div class="server-host">${escapeHtml(maskHost(displayHost))}</div>
                 </div>
               </div>
               <div class="server-top-right">
@@ -337,7 +430,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <div class="protocol-badges">
-              ${badges.map(b => `<span class="proto-badge proto-${b.toLowerCase()}">${escapeHtml(b)}</span>`).join('')}
+              ${displayBadges.map(b => `<span class="proto-badge proto-${b.toLowerCase().replace(/[^a-z0-9]+/g, '-')}">${escapeHtml(b)}</span>`).join('')}
             </div>
 
             <div class="server-card-bottom">
@@ -345,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <input type="checkbox" class="server-select-check" data-id="${escapeHtml(s.id)}" ${isChecked} />
                 В подписку
               </label>
-              <button class="copy-vless-btn" data-url="${encodeURIComponent(s.vlessUrl)}">${copyIcon} Копировать VLESS</button>
+              <button class="copy-vless-btn" data-url="${encodeURIComponent(effectiveUrl)}">${copyIcon} Копировать VLESS</button>
             </div>
           </div>
         </div>
@@ -419,6 +512,14 @@ document.addEventListener('DOMContentLoaded', () => {
     renderServers();
   });
 
+  if (cfBridgeToggle) {
+    cfBridgeToggle.addEventListener('change', e => {
+      cfBridgeEnabled = !!e.target.checked;
+      renderServers();
+      showToast(cfBridgeEnabled ? 'Cloudflare мост включён для WS+TLS' : 'Cloudflare мост выключен');
+    });
+  }
+
   // Copy & select handlers
   serversGrid.addEventListener('click', e => {
     const copyBtn = e.target.closest('.copy-vless-btn');
@@ -458,7 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
   buildSubBtn.addEventListener('click', () => {
     const selectedUrls = serversData
       .filter(s => selectedServerIds.has(s.id))
-      .map(s => s.vlessUrl)
+      .map(s => getEffectiveVlessUrl(s))
       .join('\n');
 
     if (!selectedUrls) return;
