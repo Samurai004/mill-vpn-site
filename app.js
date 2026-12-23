@@ -20,6 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const toast = document.getElementById('toast');
   const updateBadgeText = document.getElementById('updateBadgeText');
   const statTotal = document.getElementById('statTotal');
+  const viewsBadge = document.getElementById('viewsBadge');
+  const viewsCount = document.getElementById('viewsCount');
 
   // Inspector elements
   const inspectInput = document.getElementById('inspectInput');
@@ -92,6 +94,91 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // Live visitor counter
+  const COUNTERAPI_CONFIG = {
+    workspace: 'mill-vpn-hub',
+    counter: 'site-views',
+    token: ''
+  };
+  const VIEWS_SESSION_KEY = 'millvpn_views_session';
+  const VIEWS_CACHE_KEY = 'millvpn_views_last';
+
+  async function fetchCounterJson(url, options) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(url, { ...(options || {}), signal: controller.signal, cache: 'no-store' });
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function counterApiRequest(isUp) {
+    const { workspace, counter, token } = COUNTERAPI_CONFIG;
+    if (!workspace || !counter) return null;
+    const base = `https://api.counterapi.dev/v2/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const data = await fetchCounterJson(isUp ? `${base}/up` : base, { headers });
+    const payload = data && data.data;
+    if (!payload) return null;
+    const raw = payload.up_count != null ? payload.up_count : (payload.value != null ? payload.value : payload.count);
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  async function fallbackCounterRequest(isUp) {
+    const { workspace, counter } = COUNTERAPI_CONFIG;
+    const url = `https://abacus.jasoncameron.dev/${isUp ? 'hit' : 'get'}/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
+    const data = await fetchCounterJson(url);
+    const value = Number(data && data.value);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  function showViews(value) {
+    if (!viewsBadge || !viewsCount) return;
+    viewsCount.textContent = Number(value).toLocaleString('ru-RU');
+    viewsBadge.classList.remove('is-hidden');
+    requestAnimationFrame(() => viewsBadge.classList.add('is-ready'));
+  }
+
+  async function initViewsCounter() {
+    if (!viewsBadge || !viewsCount) return;
+
+    let isFirstVisit = true;
+    try {
+      isFirstVisit = !sessionStorage.getItem(VIEWS_SESSION_KEY);
+      if (isFirstVisit) sessionStorage.setItem(VIEWS_SESSION_KEY, '1');
+    } catch (e) {
+      isFirstVisit = true;
+    }
+
+    let value = await counterApiRequest(isFirstVisit);
+    if (value == null) value = await fallbackCounterRequest(isFirstVisit);
+
+    if (value == null) {
+      try {
+        const cached = Number(localStorage.getItem(VIEWS_CACHE_KEY));
+        if (Number.isFinite(cached) && cached > 0) value = cached;
+      } catch (e) {}
+    }
+
+    if (value == null) {
+      viewsBadge.classList.add('is-hidden');
+      return;
+    }
+
+    try {
+      localStorage.setItem(VIEWS_CACHE_KEY, String(value));
+    } catch (e) {}
+
+    showViews(value);
   }
 
   // Load servers
@@ -806,4 +893,5 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial load
   loadServers();
+  initViewsCounter();
 });

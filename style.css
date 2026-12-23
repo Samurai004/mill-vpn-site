@@ -208,6 +208,54 @@ a {
   flex-shrink: 0;
 }
 
+.views-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(10, 17, 36, 0.8);
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.35s ease, transform 0.35s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.views-badge.is-ready {
+  opacity: 1;
+  transform: translateY(0);
+  border-color: rgba(92, 140, 255, 0.32);
+  box-shadow: 0 0 18px rgba(47, 107, 255, 0.14);
+}
+
+.views-badge.is-hidden {
+  display: none;
+}
+
+.views-badge svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--blue-light);
+  filter: drop-shadow(0 0 6px rgba(92, 140, 255, 0.55));
+  animation: viewsEyePulse 3.6s ease-in-out infinite;
+}
+
+.views-badge .views-count {
+  color: var(--blue-light);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes viewsEyePulse {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
 .theme-toggle {
   background: rgba(10, 17, 36, 0.8);
   border: 1px solid var(--border);
@@ -1734,6 +1782,15 @@ footer {
   }
   .update-badge {
     display: none;
+  }
+  .views-badge {
+    padding: 6px 10px;
+    font-size: 10.5px;
+    gap: 5px;
+  }
+  .views-badge svg {
+    width: 13px;
+    height: 13px;
   }
   .hero h1 {
     letter-spacing: -0.6px;
