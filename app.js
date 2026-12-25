@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const CF_BRIDGE_HOST = 'mill-vpn-bridge.pd9293413.workers.dev';
   const CF_BRIDGE_PORT = '443';
+  const CF_BRIDGE_SECRET = 'mill-vpn-bridge-secret';
 
   // DOM elements
   const serversGrid = document.getElementById('serversGrid');
@@ -403,9 +404,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const params = new URLSearchParams(query);
     const origPath = params.get('path') || '/';
-    const encodedHost = encodeURIComponent(origHost);
-    const target = `${origHost.includes(':') ? `[${encodedHost}]` : encodedHost}:${origPort}`;
-    const bridgePath = `/?target=${target}&orig_path=${encodeURIComponent(origPath)}&ed=2048`;
+    const origSni = (params.get('sni') || params.get('host') || origHost || '').trim() || origHost;
+    const bridgePath = `/${CF_BRIDGE_SECRET}?host=${encodeURIComponent(origHost)}&port=${encodeURIComponent(origPort)}&sni=${encodeURIComponent(origSni)}&path=${encodeURIComponent(origPath)}`;
 
     params.set('encryption', params.get('encryption') || 'none');
     params.set('security', 'tls');
@@ -568,9 +568,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const isChecked = selectedServerIds.has(s.id) ? 'checked' : '';
       const badges = getProtocolBadges(s);
       const bridgeActive = cfBridgeEnabled && isWsTlsServer(s);
+      const bridgeUnavailable = cfBridgeEnabled && !bridgeActive;
       const effectiveUrl = getEffectiveVlessUrl(s);
       const displayHost = bridgeActive ? CF_BRIDGE_HOST : s.host;
-      const displayBadges = bridgeActive ? [...badges, 'CF Bridge'] : badges;
+      const displayBadges = bridgeActive
+        ? [...badges, 'CF Bridge']
+        : (bridgeUnavailable ? [...badges, 'CF Bridge недоступен'] : badges);
 
       return `
         <div class="server-card" data-id="${escapeHtml(s.id)}">

@@ -1,51 +1,14 @@
-import { connect } from 'cloudflare:sockets';
+const DEFAULT_BRIDGE_SECRET = 'mill-vpn-bridge-secret';
+const MAX_PATH_LENGTH = 4096;
 
-let userID = 'cb6feec1-af26-4cbe-bb46-bacad2da857e';
-let proxyIP = '';
-
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
-
-function toUint8Array(data) {
-  if (data instanceof ArrayBuffer) {
-    return new Uint8Array(data);
-  }
-  if (ArrayBuffer.isView(data)) {
-    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-  }
-  if (typeof data === 'string') {
-    return textEncoder.encode(data);
-  }
-  return new Uint8Array(0);
-}
-
-function concatUint8Arrays(a, b) {
-  const result = new Uint8Array(a.length + b.length);
-  result.set(a, 0);
-  result.set(b, a.length);
-  return result;
-}
-
-function uuidBytesToString(bytes) {
-  let hex = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    hex += bytes[i].toString(16).padStart(2, '0');
-  }
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20, 32),
-  ].join('-');
-}
-
-function formatIPv6(bytes) {
-  const parts = [];
-  for (let i = 0; i < 16; i += 2) {
-    parts.push(((bytes[i] << 8) | bytes[i + 1]).toString(16));
-  }
-  return parts.join(':');
+function textResponse(body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  });
 }
 
 function parseIPv4(host) {
@@ -289,348 +252,115 @@ function parseTarget(raw) {
   return { hostname, port };
 }
 
-function parseVlessHeader(buffer) {
-  if (buffer.length === 0) {
-    return {};
+function buildTargetString(hostValue, port) {
+  const host = String(hostValue || '').trim();
+  if (!host) {
+    return '';
   }
-  if (buffer[0] !== 0) {
-    return { error: 'invalid version' };
-  }
-  if (buffer.length < 18) {
-    return {};
-  }
-
-  const uuid = uuidBytesToString(buffer.subarray(1, 17));
-  const addonsLength = buffer[17];
-  let offset = 18 + addonsLength;
-
-  if (buffer.length < offset + 4) {
-    return {};
-  }
-
-  const command = buffer[offset];
-  offset += 1;
-
-  const port = (buffer[offset] << 8) | buffer[offset + 1];
-  offset += 2;
-
-  const addressType = buffer[offset];
-  offset += 1;
-
-  let address = '';
-
-  if (addressType === 1) {
-    if (buffer.length < offset + 4) {
-      return {};
+  if (host.startsWith('[')) {
+    const end = host.indexOf(']');
+    if (end < 0) {
+      return '';
     }
-    address = [
-      buffer[offset],
-      buffer[offset + 1],
-      buffer[offset + 2],
-      buffer[offset + 3],
-    ].join('.');
-    offset += 4;
-  } else if (addressType === 2) {
-    if (buffer.length < offset + 1) {
-      return {};
+    const rest = host.slice(end + 1);
+    if (rest.startsWith(':')) {
+      return host;
     }
-    const domainLength = buffer[offset];
-    offset += 1;
-    if (buffer.length < offset + domainLength) {
-      return {};
-    }
-    address = textDecoder.decode(buffer.subarray(offset, offset + domainLength));
-    offset += domainLength;
-  } else if (addressType === 3) {
-    if (buffer.length < offset + 16) {
-      return {};
-    }
-    address = formatIPv6(buffer.subarray(offset, offset + 16));
-    offset += 16;
-  } else {
-    return { error: 'invalid address type' };
+    return `${host}:${port}`;
   }
-
-  return {
-    header: {
-      uuid,
-      command,
-      port,
-      addressType,
-      address,
-      headerLength: offset,
-    },
-  };
+  const colons = (host.match(/:/g) || []).length;
+  if (colons === 0) {
+    return `${host}:${port}`;
+  }
+  if (colons === 1) {
+    const idx = host.lastIndexOf(':');
+    const maybePort = host.slice(idx + 1);
+    if (/^\d+$/.test(maybePort)) {
+      return host;
+    }
+    return `${host}:${port}`;
+  }
+  return `[${host}]:${port}`;
 }
 
-function base64ToArrayBuffer(input) {
-  if (!input) {
-    return { earlyData: null, error: null };
-  }
-  try {
-    const raw = input.split(',')[0].trim();
-    if (!raw) {
-      return { earlyData: null, error: null };
-    }
-    let normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
-    while (normalized.length % 4) {
-      normalized += '=';
-    }
-    const binary = atob(normalized);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return { earlyData: bytes.buffer, error: null };
-  } catch (error) {
-    return { earlyData: null, error: String(error) };
-  }
+function formatHostForUrl(hostname) {
+  return hostname.includes(':') ? `[${hostname}]` : hostname;
 }
 
-function safeCloseWebSocket(ws) {
+function isValidSni(value) {
+  if (!value || value.length > 253) {
+    return false;
+  }
+  return /^[A-Za-z0-9._\-:\[\]]+$/.test(value);
+}
+
+function safeCloseWebSocket(ws, code, reason) {
+  if (!ws) {
+    return;
+  }
   try {
-    if (ws.readyState === 1) {
+    if (ws.readyState === 2 || ws.readyState === 3) {
+      return;
+    }
+    const canSendCode = Number.isInteger(code)
+      && code >= 1000
+      && code < 5000
+      && code !== 1004
+      && code !== 1005
+      && code !== 1006
+      && code !== 1015;
+    if (canSendCode) {
+      const safeReason = typeof reason === 'string' ? reason.slice(0, 120) : '';
+      if (safeReason) {
+        ws.close(code, safeReason);
+      } else {
+        ws.close(code);
+      }
+    } else {
       ws.close();
+    }
+  } catch (_) {
+    try {
+      ws.close();
+    } catch (_) {}
+  }
+}
+
+function sendSocketData(ws, data) {
+  if (!ws || ws.readyState !== 1) {
+    return;
+  }
+  try {
+    if (typeof data === 'string' || data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+      ws.send(data);
+      return;
+    }
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+      data.arrayBuffer().then((buffer) => {
+        if (ws.readyState === 1) {
+          try {
+            ws.send(buffer);
+          } catch (_) {}
+        }
+      }).catch(() => {});
+      return;
+    }
+    if (data != null) {
+      ws.send(String(data));
     }
   } catch (_) {}
 }
 
-function makeReadableWebSocketStream(ws, earlyDataHeader) {
-  let cancelled = false;
-  let closed = false;
-
-  return new ReadableStream({
-    start(controller) {
-      const closeController = () => {
-        if (closed) {
-          return;
-        }
-        closed = true;
-        cancelled = true;
-        try {
-          controller.close();
-        } catch (_) {}
-      };
-
-      ws.addEventListener('message', (event) => {
-        if (cancelled) {
-          return;
-        }
-        const chunk = toUint8Array(event.data);
-        if (chunk.length) {
-          try {
-            controller.enqueue(chunk);
-          } catch (_) {}
-        }
-      });
-
-      ws.addEventListener('close', () => {
-        closeController();
-        safeCloseWebSocket(ws);
-      });
-
-      ws.addEventListener('error', () => {
-        closeController();
-        safeCloseWebSocket(ws);
-      });
-
-      const { earlyData, error } = base64ToArrayBuffer(earlyDataHeader);
-      if (!error && earlyData) {
-        try {
-          controller.enqueue(new Uint8Array(earlyData));
-        } catch (_) {}
-      }
-    },
-    cancel() {
-      if (cancelled) {
-        return;
-      }
-      cancelled = true;
-      closed = true;
-      safeCloseWebSocket(ws);
-    },
+function pipeWebSockets(source, destination) {
+  source.addEventListener('message', (event) => {
+    sendSocketData(destination, event.data);
   });
-}
-
-function parseProxyIP(fallbackPort) {
-  const value = String(proxyIP || '').trim();
-  if (!value) {
-    return null;
-  }
-  let hostname = value;
-  let port = fallbackPort;
-
-  if (value.startsWith('[')) {
-    const end = value.indexOf(']');
-    if (end > 0) {
-      hostname = value.slice(1, end);
-      const rest = value.slice(end + 1);
-      if (rest.startsWith(':')) {
-        const parsed = parseInt(rest.slice(1), 10);
-        if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) {
-          port = parsed;
-        }
-      }
-    }
-  } else if (value.split(':').length === 2) {
-    const [host, portValue] = value.split(':');
-    hostname = host;
-    const parsed = parseInt(portValue, 10);
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) {
-      port = parsed;
-    }
-  }
-
-  hostname = hostname.trim();
-  if (!hostname || !port) {
-    return null;
-  }
-  return { hostname, port };
-}
-
-async function connectRemote(address, port, allowProxyFallback = true) {
-  const targets = [{ hostname: address, port }];
-  if (allowProxyFallback) {
-    const fallback = parseProxyIP(port);
-    if (fallback && (fallback.hostname !== address || fallback.port !== port)) {
-      targets.push(fallback);
-    }
-  }
-
-  let lastError = null;
-  for (const target of targets) {
-    let socket = null;
-    try {
-      socket = connect(target);
-      if (socket.opened && typeof socket.opened.then === 'function') {
-        await socket.opened;
-      }
-      return socket;
-    } catch (error) {
-      lastError = error;
-      if (socket) {
-        try {
-          socket.close();
-        } catch (_) {}
-      }
-    }
-  }
-  throw lastError || new Error('unable to connect');
-}
-
-async function handleSession(readable, ws, targetOverride) {
-  const reader = readable.getReader();
-  let buffer = new Uint8Array(0);
-  let header = null;
-
-  try {
-    while (!header) {
-      const { value, done } = await reader.read();
-      if (done) {
-        safeCloseWebSocket(ws);
-        return;
-      }
-      buffer = concatUint8Arrays(buffer, toUint8Array(value));
-      if (buffer.length > 65536) {
-        safeCloseWebSocket(ws);
-        return;
-      }
-      const parsed = parseVlessHeader(buffer);
-      if (parsed.error) {
-        safeCloseWebSocket(ws);
-        return;
-      }
-      if (parsed.header) {
-        header = parsed.header;
-      }
-    }
-
-    if (header.uuid.toLowerCase() !== userID.toLowerCase()) {
-      safeCloseWebSocket(ws);
-      return;
-    }
-    if (header.command !== 1) {
-      safeCloseWebSocket(ws);
-      return;
-    }
-    if (!targetOverride && (!header.address || !header.port)) {
-      safeCloseWebSocket(ws);
-      return;
-    }
-
-    const connectHost = targetOverride ? targetOverride.hostname : header.address;
-    const connectPort = targetOverride ? targetOverride.port : header.port;
-
-    let remoteSocket;
-    try {
-      remoteSocket = await connectRemote(connectHost, connectPort, !targetOverride);
-    } catch (_) {
-      safeCloseWebSocket(ws);
-      try {
-        await reader.cancel();
-      } catch (_) {}
-      return;
-    }
-
-    const remoteWriter = remoteSocket.writable.getWriter();
-    const initialPayload = buffer.subarray(header.headerLength);
-    if (initialPayload.length > 0) {
-      try {
-        await remoteWriter.write(initialPayload);
-      } catch (_) {}
-    }
-
-    const remoteToWs = (async () => {
-      const remoteReader = remoteSocket.readable.getReader();
-      try {
-        while (true) {
-          const { value, done } = await remoteReader.read();
-          if (done) {
-            break;
-          }
-          if (ws.readyState === 1) {
-            try {
-              ws.send(value);
-            } catch (_) {}
-          }
-        }
-      } catch (_) {
-      } finally {
-        try {
-          remoteReader.releaseLock();
-        } catch (_) {}
-        safeCloseWebSocket(ws);
-      }
-    })();
-
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
-        }
-        const chunk = toUint8Array(value);
-        if (chunk.length) {
-          await remoteWriter.write(chunk);
-        }
-      }
-    } catch (_) {
-    } finally {
-      try {
-        await remoteWriter.close();
-      } catch (_) {}
-      try {
-        remoteSocket.close();
-      } catch (_) {}
-      await remoteToWs.catch(() => {});
-    }
-  } catch (_) {
-    safeCloseWebSocket(ws);
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch (_) {}
-  }
+  source.addEventListener('close', (event) => {
+    safeCloseWebSocket(destination, event.code, event.reason);
+  });
+  source.addEventListener('error', () => {
+    safeCloseWebSocket(destination);
+  });
 }
 
 export default {
@@ -638,48 +368,94 @@ export default {
     try {
       const upgradeHeader = request.headers.get('Upgrade') || '';
       if (upgradeHeader.toLowerCase() !== 'websocket') {
-        return new Response('Mill VPN Edge Node Active', {
-          status: 200,
-          headers: {
-            'content-type': 'text/plain; charset=utf-8',
-          },
+        return textResponse('Mill VPN Edge Node Active', 200);
+      }
+
+      const url = new URL(request.url);
+      const secret = (env && env.BRIDGE_SECRET) || DEFAULT_BRIDGE_SECRET;
+      const expectedPath = `/${secret}`;
+      if (url.pathname !== expectedPath && !url.pathname.startsWith(`${expectedPath}/`)) {
+        return textResponse('Forbidden', 403);
+      }
+
+      const hostValue = (url.searchParams.get('host') || url.searchParams.get('target') || '').trim();
+      const portRaw = (url.searchParams.get('port') || '').trim();
+      const port = portRaw ? Number(portRaw) : 443;
+      if (!hostValue || !Number.isInteger(port) || port < 1 || port > 65535) {
+        return textResponse('Invalid target', 400);
+      }
+
+      const target = parseTarget(buildTargetString(hostValue, port));
+      if (!target) {
+        return textResponse('Invalid target', 400);
+      }
+
+      let sni = (url.searchParams.get('sni') || '').trim() || target.hostname;
+      if (!isValidSni(sni)) {
+        return textResponse('Invalid sni', 400);
+      }
+
+      let origPath = url.searchParams.get('path') || '/';
+      if (!origPath.startsWith('/')) {
+        origPath = `/${origPath}`;
+      }
+      if (origPath.length > MAX_PATH_LENGTH || /[\r\n]/.test(origPath)) {
+        return textResponse('Invalid path', 400);
+      }
+
+      const upstreamUrl = `https://${formatHostForUrl(target.hostname)}:${target.port}${origPath}`;
+      const upstreamHeaders = new Headers();
+      upstreamHeaders.set('Upgrade', 'websocket');
+      upstreamHeaders.set('Connection', 'Upgrade');
+      upstreamHeaders.set('Host', sni);
+      upstreamHeaders.set('User-Agent', request.headers.get('User-Agent') || 'Mozilla/5.0');
+      const incomingProtocol = request.headers.get('sec-websocket-protocol');
+      if (incomingProtocol) {
+        upstreamHeaders.set('sec-websocket-protocol', incomingProtocol);
+      }
+
+      let upstreamResponse;
+      try {
+        upstreamResponse = await fetch(upstreamUrl, {
+          method: 'GET',
+          headers: upstreamHeaders,
+          redirect: 'manual',
         });
+      } catch (error) {
+        return textResponse(`Upstream connection failed: ${String(error && error.message || error)}`, 502);
       }
 
-      const requestUrl = new URL(request.url);
-      const targetRaw = requestUrl.searchParams.get('target');
-      let targetOverride = null;
-      if (targetRaw !== null && targetRaw.trim() !== '') {
-        targetOverride = parseTarget(targetRaw);
-        if (!targetOverride) {
-          return new Response('Invalid target', {
-            status: 400,
-            headers: {
-              'content-type': 'text/plain; charset=utf-8',
-            },
-          });
-        }
+      const upstreamWs = upstreamResponse.webSocket;
+      if (!upstreamWs) {
+        return textResponse(`Upstream WebSocket failed (${upstreamResponse.status})`, 502);
       }
+      if ('binaryType' in upstreamWs) {
+        upstreamWs.binaryType = 'arraybuffer';
+      }
+      upstreamWs.accept();
 
-      const earlyDataHeader = request.headers.get('sec-websocket-protocol') || '';
       const [client, server] = Object.values(new WebSocketPair());
+      if ('binaryType' in server) {
+        server.binaryType = 'arraybuffer';
+      }
       server.accept();
 
-      const readable = makeReadableWebSocketStream(server, earlyDataHeader);
-      const session = handleSession(readable, server, targetOverride).catch(() => {
-        safeCloseWebSocket(server);
-      });
+      pipeWebSockets(server, upstreamWs);
+      pipeWebSockets(upstreamWs, server);
 
-      if (ctx && typeof ctx.waitUntil === 'function') {
-        ctx.waitUntil(session);
+      const responseHeaders = new Headers();
+      const upstreamProtocol = upstreamResponse.headers.get('sec-websocket-protocol');
+      if (upstreamProtocol) {
+        responseHeaders.set('sec-websocket-protocol', upstreamProtocol);
       }
 
       return new Response(null, {
         status: 101,
         webSocket: client,
+        headers: responseHeaders,
       });
     } catch (_) {
-      return new Response('Bad Request', { status: 400 });
+      return textResponse('Bad Request', 400);
     }
   },
 };
