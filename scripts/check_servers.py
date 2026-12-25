@@ -777,15 +777,11 @@ def build_xray_config(batch):
             "tag": f"out_{i}",
             "protocol": "vless",
             "settings": {
-                "vnext": [{
-                    "address": cand["host"],
-                    "port": cand["port"],
-                    "users": [{
-                        "id": cand["uuid"],
-                        "flow": "" if cand.get("net") == "ws" else cand.get("flow", ""),
-                        "encryption": "none",
-                    }],
-                }]
+                "address": cand["host"],
+                "port": cand["port"],
+                "id": cand["uuid"],
+                "flow": "" if cand.get("net") == "ws" else cand.get("flow", ""),
+                "encryption": "none",
             },
             "streamSettings": build_stream_settings(cand),
         })
