@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let searchQuery = '';
   let cfBridgeEnabled = false;
 
-  const CF_BRIDGE_HOST = 'mill-vpn-bridge.pd9293413.workers.dev';
+  const CF_BRIDGE_HOST = 'bridge.millvpn.dpdns.org';
   const CF_BRIDGE_PORT = '443';
   const CF_BRIDGE_SECRET = 'mill-vpn-bridge-secret';
 
@@ -405,7 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(query);
     const origPath = params.get('path') || '/';
     const origSni = (params.get('sni') || params.get('host') || origHost || '').trim() || origHost;
-    const bridgePath = `/${CF_BRIDGE_SECRET}?host=${encodeURIComponent(origHost)}&port=${encodeURIComponent(origPort)}&sni=${encodeURIComponent(origSni)}&path=${encodeURIComponent(origPath)}`;
+    const bridgePath = `/${CF_BRIDGE_SECRET}?host=${origHost}&port=${origPort}&sni=${origSni}&path=${origPath}`;
 
     params.set('encryption', params.get('encryption') || 'none');
     params.set('security', 'tls');
@@ -420,7 +420,10 @@ document.addEventListener('DOMContentLoaded', () => {
     params.delete('spx');
     if (!params.get('fp')) params.set('fp', 'chrome');
 
-    return `vless://${userinfo}@${CF_BRIDGE_HOST}:${CF_BRIDGE_PORT}?${params.toString()}${fragment}`;
+    const encodedQuery = Array.from(params.entries())
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+      .join('&');
+    return `vless://${userinfo}@${CF_BRIDGE_HOST}:${CF_BRIDGE_PORT}?${encodedQuery}${fragment}`;
   }
 
   function getEffectiveVlessUrl(server) {
