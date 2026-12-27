@@ -36,6 +36,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const cfBridgeLabel = cfBridgeToggle ? cfBridgeToggle.closest('.cf-bridge-toggle') : null;
   const mobileStatusQuery = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
 
+  // Poll elements
+  const pollWidget = document.getElementById('pollWidget');
+  const pollClose = document.getElementById('pollClose');
+  const pollQuestionView = document.getElementById('pollQuestionView');
+  const pollResultView = document.getElementById('pollResultView');
+  const pollOptions = document.getElementById('pollOptions');
+  const pollResults = document.getElementById('pollResults');
+  const pollResultTitle = document.getElementById('pollResultTitle');
+  const pollResultSubtitle = document.getElementById('pollResultSubtitle');
+  const pollResultBadge = document.getElementById('pollResultBadge');
+
   let cfHandObserver = null;
   let cfHandTimer = null;
   let cfHandDismissed = false;
@@ -283,6 +294,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const VIEWS_CACHE_KEY = 'millvpn_views_last';
   const VIEWS_LOCAL_KEY = 'millvpn_views_local';
 
+  // Poll ("Как вы узнали о Mill VPN?")
+  const POLL_STATUS_KEY = 'millvpn_poll_status';
+  const POLL_DELAY_MS = 3500;
+  const POLL_OPTIONS = [
+    { key: 'poll-tg', label: 'Telegram / соцсети' },
+    { key: 'poll-friends', label: 'Посоветовали друзья' },
+    { key: 'poll-search', label: 'Нашёл в поиске' },
+    { key: 'poll-github', label: 'С GitHub' },
+    { key: 'poll-other', label: 'Другое' }
+  ];
+  const pollState = {
+    voting: false,
+    finished: false,
+    resultsMode: false,
+    showTimer: null
+  };
+
   async function fetchCounterJson(url, options) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
@@ -297,6 +325,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function extractCounterNumber(data) {
+    const payload = data && data.data ? data.data : data;
+    if (!payload) return null;
+    const raw = payload.up_count != null ? payload.up_count : (payload.value != null ? payload.value : payload.count);
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  }
+
   async function counterApiRequest(isUp) {
     const { workspace, counter, token } = COUNTERAPI_CONFIG;
     if (!workspace || !counter) return null;
@@ -304,11 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const data = await fetchCounterJson(isUp ? `${base}/up` : base, { headers });
-    const payload = data && data.data;
-    if (!payload) return null;
-    const raw = payload.up_count != null ? payload.up_count : (payload.value != null ? payload.value : payload.count);
-    const value = Number(raw);
-    return Number.isFinite(value) ? value : null;
+    return extractCounterNumber(data);
   }
 
   function jsonpCounterRequest(path) {
@@ -445,6 +477,254 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
 
     showViews(value);
+  }
+
+  // Poll logic
+  async function pollRequestCounter(key, isUp) {
+    const { workspace, token } = COUNTERAPI_CONFIG;
+    if (!workspace || !key) return null;
+    const base = `https://api.counterapi.dev/v2/${encodeURIComponent(workspace)}/${encodeURIComponent(key)}`;
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(isUp ? `${base}/up` : base, { headers, signal: controller.signal, cache: 'no-store' });
+      if (!resp.ok) {
+        return (!isUp && resp.status === 404) ? 0 : null;
+      }
+      const data = await resp.json();
+      return extractCounterNumber(data);
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchPollCounts() {
+    const values = await Promise.all(POLL_OPTIONS.map(opt => pollRequestCounter(opt.key, false)));
+    const counts = {};
+    let available = 0;
+    POLL_OPTIONS.forEach((opt, index) => {
+      const value = values[index];
+      if (value != null) available += 1;
+      counts[opt.key] = value != null ? Math.max(0, value) : null;
+    });
+    return available > 0 ? counts : null;
+  }
+
+  function formatPollVotes(count) {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) return `${count} голос`;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} голоса`;
+    return `${count} голосов`;
+  }
+
+  function readPollStatus() {
+    try {
+      return localStorage.getItem(POLL_STATUS_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function savePollStatus(status) {
+    try {
+      localStorage.setItem(POLL_STATUS_KEY, status);
+    } catch (e) {}
+  }
+
+  function isPollResultsMode() {
+    try {
+      return new URLSearchParams(window.location.search).get('results') === '1';
+    } catch (e) {
+      return /[?&]results=1(?:&|$)/.test(window.location.search);
+    }
+  }
+
+  function openPollWidget() {
+    if (!pollWidget) return;
+    pollWidget.classList.add('is-open');
+    pollWidget.setAttribute('aria-hidden', 'false');
+  }
+
+  function hidePollWidget() {
+    if (!pollWidget) return;
+    pollWidget.classList.remove('is-open', 'is-busy');
+    pollWidget.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderPollOptions() {
+    if (!pollOptions) return;
+    pollOptions.innerHTML = POLL_OPTIONS.map(opt =>
+      `<button type="button" class="poll-option" data-poll-key="${opt.key}">${escapeHtml(opt.label)}</button>`
+    ).join('');
+  }
+
+  function showPollResultView() {
+    if (pollQuestionView) pollQuestionView.hidden = true;
+    if (pollResultView) pollResultView.hidden = false;
+  }
+
+  function renderPollResults(counts, options) {
+    if (!pollResults) return;
+    const opts = options || {};
+    const safeCounts = {};
+    let total = 0;
+
+    POLL_OPTIONS.forEach(opt => {
+      const raw = counts ? counts[opt.key] : 0;
+      const numeric = Number(raw);
+      const value = raw != null && Number.isFinite(numeric) ? Math.max(0, Math.floor(numeric)) : 0;
+      safeCounts[opt.key] = value;
+      total += value;
+    });
+
+    if (pollResultBadge) pollResultBadge.hidden = false;
+    if (pollResultTitle) {
+      pollResultTitle.textContent = opts.resultsMode ? 'Как вы узнали о Mill VPN?' : 'Спасибо за ответ!';
+    }
+    if (pollResultSubtitle) {
+      pollResultSubtitle.textContent = `Всего проголосовало: ${total.toLocaleString('ru-RU')}`;
+    }
+
+    pollResults.innerHTML = POLL_OPTIONS.map(opt => {
+      const count = safeCounts[opt.key];
+      const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+      const isVoted = opts.votedKey === opt.key;
+      const check = isVoted ? '<span class="poll-result-check" aria-label="Ваш выбор">✓</span>' : '';
+      return `
+        <div class="poll-result-row${isVoted ? ' is-voted' : ''}">
+          <div class="poll-result-top">
+            <span class="poll-result-label">${check}${escapeHtml(opt.label)}</span>
+            <span class="poll-result-meta"><strong>${percent}%</strong> · ${escapeHtml(formatPollVotes(count))}</span>
+          </div>
+          <div class="poll-result-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${escapeHtml(opt.label)}">
+            <div class="poll-result-fill" data-width="${percent}"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const fills = pollResults.querySelectorAll('.poll-result-fill');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        fills.forEach(fill => {
+          fill.style.width = `${fill.dataset.width || 0}%`;
+        });
+      });
+    });
+  }
+
+  function showPollFallback() {
+    pollState.finished = true;
+    pollState.voting = false;
+    savePollStatus('voted');
+    if (pollWidget) pollWidget.classList.remove('is-busy');
+    if (pollResultBadge) pollResultBadge.hidden = true;
+    showPollResultView();
+    if (pollResultTitle) pollResultTitle.textContent = 'Спасибо за ответ!';
+    if (pollResultSubtitle) pollResultSubtitle.textContent = '';
+    if (pollResults) pollResults.innerHTML = '';
+    setTimeout(() => {
+      hidePollWidget();
+    }, 2000);
+  }
+
+  async function handlePollVote(key) {
+    if (!key || pollState.voting || pollState.finished) return;
+    pollState.voting = true;
+    if (pollWidget) pollWidget.classList.add('is-busy');
+    if (pollOptions) {
+      pollOptions.querySelectorAll('.poll-option').forEach(btn => {
+        btn.disabled = true;
+        if (btn.dataset.pollKey === key) btn.classList.add('is-selected');
+      });
+    }
+
+    try {
+      const incremented = await pollRequestCounter(key, true);
+      if (incremented == null) {
+        showPollFallback();
+        return;
+      }
+
+      const counts = await fetchPollCounts();
+      if (!counts) {
+        showPollFallback();
+        return;
+      }
+
+      pollState.voting = false;
+      pollState.finished = true;
+      savePollStatus('voted');
+      if (pollWidget) pollWidget.classList.remove('is-busy');
+      showPollResultView();
+      renderPollResults(counts, { votedKey: key });
+    } catch (e) {
+      showPollFallback();
+    }
+  }
+
+  async function loadPollResultsView() {
+    if (pollResultBadge) pollResultBadge.hidden = false;
+    if (pollResultTitle) pollResultTitle.textContent = 'Как вы узнали о Mill VPN?';
+    if (pollResultSubtitle) pollResultSubtitle.textContent = 'Загружаем актуальную статистику...';
+    if (pollResults) pollResults.innerHTML = '<div class="poll-result-loading">Получаем результаты опроса…</div>';
+    showPollResultView();
+
+    const counts = await fetchPollCounts();
+    if (!pollWidget || !pollWidget.classList.contains('is-open')) return;
+
+    if (!counts) {
+      if (pollResultBadge) pollResultBadge.hidden = true;
+      if (pollResultTitle) pollResultTitle.textContent = 'Не удалось загрузить результаты';
+      if (pollResultSubtitle) pollResultSubtitle.textContent = 'Проверьте соединение и обновите страницу.';
+      if (pollResults) pollResults.innerHTML = '';
+      return;
+    }
+
+    renderPollResults(counts, { resultsMode: true });
+  }
+
+  function initPoll() {
+    if (!pollWidget) return;
+
+    renderPollOptions();
+    pollState.resultsMode = isPollResultsMode();
+
+    if (pollClose) {
+      pollClose.addEventListener('click', () => {
+        hidePollWidget();
+        if (!pollState.resultsMode && !pollState.finished) {
+          savePollStatus('closed');
+        }
+      });
+    }
+
+    if (pollOptions) {
+      pollOptions.addEventListener('click', e => {
+        const btn = e.target.closest('.poll-option');
+        if (!btn || btn.disabled) return;
+        handlePollVote(btn.dataset.pollKey);
+      });
+    }
+
+    if (pollState.resultsMode) {
+      openPollWidget();
+      loadPollResultsView();
+      return;
+    }
+
+    const status = readPollStatus();
+    if (status === 'voted' || status === 'closed') return;
+
+    pollState.showTimer = setTimeout(() => {
+      pollState.showTimer = null;
+      openPollWidget();
+    }, POLL_DELAY_MS);
   }
 
   // Load servers
@@ -1172,4 +1452,5 @@ document.addEventListener('DOMContentLoaded', () => {
   setupCfHandHint();
   loadServers();
   initViewsCounter();
+  initPoll();
 });
