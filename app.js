@@ -11,6 +11,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const CF_BRIDGE_HOST = 'bridge.millvpn.dpdns.org';
   const CF_BRIDGE_PORT = '443';
   const CF_BRIDGE_SECRET = 'mill-vpn-bridge-secret';
+  const THEME_STORAGE_KEY = 'mill-vpn-theme';
+  const SUN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
+  const MOON_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8Z"/></svg>';
 
   // DOM elements
   const serversGrid = document.getElementById('serversGrid');
@@ -46,6 +49,42 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectFile = document.getElementById('inspectFile');
   const manualToggle = document.getElementById('manualToggle');
   const inspectManual = document.getElementById('inspectManual');
+
+  function applyTheme(theme, persist) {
+    const normalized = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', normalized);
+
+    if (themeToggle) {
+      themeToggle.innerHTML = normalized === 'light' ? MOON_ICON : SUN_ICON;
+      themeToggle.dataset.themeIcon = normalized === 'light' ? 'moon' : 'sun';
+      const label = normalized === 'light'
+        ? 'Переключить на тёмную тему'
+        : 'Переключить на светлую тему';
+      themeToggle.setAttribute('aria-label', label);
+      themeToggle.setAttribute('title', label);
+    }
+
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      } catch (e) {}
+    }
+  }
+
+  function initTheme() {
+    let stored = null;
+    try {
+      stored = localStorage.getItem(THEME_STORAGE_KEY);
+    } catch (e) {}
+    applyTheme(stored === 'light' ? 'light' : 'dark', false);
+
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+        applyTheme(current === 'light' ? 'dark' : 'light', true);
+      });
+    }
+  }
 
   function syncMobileStatusPlacement() {
     if (!mobileStatusPlate || !headerRight) return;
@@ -1127,6 +1166,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Initial load
+  initTheme();
   syncMobileStatusPlacement();
   setupScrollReveal();
   setupCfHandHint();
