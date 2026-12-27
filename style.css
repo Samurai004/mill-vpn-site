@@ -644,7 +644,11 @@ section {
 }
 
 .servers-panel > .section-title-wrap {
-  z-index: 30;
+  z-index: 80;
+}
+
+.servers-panel > .toolbar {
+  z-index: 60;
 }
 
 .section-title-wrap > .filter-pills {
@@ -808,6 +812,7 @@ section {
   gap: 12px;
   margin: 18px 0 20px;
   flex-wrap: wrap;
+  overflow: visible;
 }
 
 .search-box {
@@ -863,6 +868,7 @@ section {
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
+  overflow: visible;
   transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease, transform 0.25s ease;
 }
 
@@ -925,11 +931,11 @@ section {
 
 .cf-hand-hint {
   position: absolute;
-  left: 10px;
+  left: 17px;
   top: calc(100% + 3px);
   width: 32px;
   height: 40px;
-  z-index: 6;
+  z-index: 999;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -1908,11 +1914,12 @@ footer {
   .sort-pills {
     flex: 0 0 auto;
     max-width: 100%;
+    margin-left: auto;
   }
 
   .cf-hand-hint {
-    left: auto;
-    right: 14px;
+    left: 22px;
+    right: auto;
     top: calc(100% + 2px);
   }
 
