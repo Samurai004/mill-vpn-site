@@ -288,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const COUNTERAPI_CONFIG = {
     workspace: 'mill-vpn-hub',
     counter: 'site-views',
+    pollWorkspace: 'mill-vpn-poll-2026',
     token: ''
   };
   const VIEWS_SESSION_KEY = 'millvpn_views_session';
@@ -327,10 +328,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function extractCounterNumber(data) {
     const payload = data && data.data ? data.data : data;
-    if (!payload) return null;
+    if (!payload || typeof payload !== 'object') return null;
     const raw = payload.up_count != null ? payload.up_count : (payload.value != null ? payload.value : payload.count);
+    if (raw == null) return null;
     const value = Number(raw);
     return Number.isFinite(value) ? value : null;
+  }
+
+  function extractPollCount(data) {
+    const value = extractCounterNumber(data);
+    if (value != null) return Math.max(0, value);
+    if (data && typeof data === 'object') {
+      const code = data.code != null ? String(data.code) : '';
+      if (code === '404' || code === '410') return 0;
+      if (data.data != null || code === '200' || code === '') return 0;
+    }
+    return null;
   }
 
   async function counterApiRequest(isUp) {
@@ -481,9 +494,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Poll logic
   async function pollRequestCounter(key, isUp) {
-    const { workspace, token } = COUNTERAPI_CONFIG;
-    if (!workspace || !key) return null;
-    const base = `https://api.counterapi.dev/v2/${encodeURIComponent(workspace)}/${encodeURIComponent(key)}`;
+    const { pollWorkspace, token } = COUNTERAPI_CONFIG;
+    if (!pollWorkspace || !key) return isUp ? null : 0;
+    const base = `https://api.counterapi.dev/v2/${encodeURIComponent(pollWorkspace)}/${encodeURIComponent(key)}`;
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const controller = new AbortController();
@@ -491,10 +504,18 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const resp = await fetch(isUp ? `${base}/up` : base, { headers, signal: controller.signal, cache: 'no-store' });
       if (!resp.ok) {
-        return (!isUp && resp.status === 404) ? 0 : null;
+        if (!isUp && (resp.status === 404 || resp.status === 410)) return 0;
+        return null;
       }
-      const data = await resp.json();
-      return extractCounterNumber(data);
+      let data = null;
+      try {
+        data = await resp.json();
+      } catch (e) {
+        data = null;
+      }
+      if (isUp) return extractCounterNumber(data);
+      const count = extractPollCount(data);
+      return count != null ? count : 0;
     } catch (e) {
       return null;
     } finally {
@@ -509,7 +530,7 @@ document.addEventListener('DOMContentLoaded', () => {
     POLL_OPTIONS.forEach((opt, index) => {
       const value = values[index];
       if (value != null) available += 1;
-      counts[opt.key] = value != null ? Math.max(0, value) : null;
+      counts[opt.key] = value != null ? Math.max(0, value) : 0;
     });
     return available > 0 ? counts : null;
   }
