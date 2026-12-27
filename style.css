@@ -273,6 +273,10 @@ footer[id] {
   font-variant-numeric: tabular-nums;
 }
 
+.mobile-status-plate {
+  display: none;
+}
+
 @keyframes viewsEyePulse {
   0%, 100% { opacity: 0.85; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.08); }
@@ -626,7 +630,7 @@ section {
   position: absolute;
   top: -150px;
   left: 50%;
-  width: 720px;
+  width: min(720px, 100vw);
   height: 280px;
   transform: translateX(-50%);
   background: radial-gradient(circle, rgba(47, 107, 255, 0.18), transparent 70%);
@@ -844,6 +848,7 @@ section {
 }
 
 .cf-bridge-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -916,6 +921,42 @@ section {
 .cf-bridge-text small {
   color: var(--muted-2);
   font-weight: 500;
+}
+
+.cf-hand-hint {
+  position: absolute;
+  left: 10px;
+  top: calc(100% + 3px);
+  width: 32px;
+  height: 40px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: 50% 100%;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+}
+
+.cf-hand-hint svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cf-hand-hint.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0s linear 0s;
+  animation: cfHandTap 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes cfHandTap {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-5px) scale(1.06); }
+  50% { transform: translateY(1px) scale(0.97); }
+  65% { transform: translateY(-2px) scale(1.02); }
 }
 
 .sort-pills {
@@ -1781,6 +1822,105 @@ footer {
   }
 }
 
+@media (max-width: 767px) {
+  .section-heading {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .section-heading > div:last-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobile-status-plate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .mobile-status-plate .update-badge,
+  .mobile-status-plate .views-badge {
+    white-space: normal;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    gap: 5px;
+    max-width: 100%;
+  }
+
+  .mobile-status-plate .update-badge {
+    text-align: left;
+  }
+
+  .mobile-status-plate .views-badge svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .search-box {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cf-bridge-toggle {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 14px;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: normal;
+    justify-content: flex-start;
+    border-radius: 14px;
+  }
+
+  .cf-bridge-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .cf-bridge-switch {
+    width: 46px;
+    height: 26px;
+  }
+
+  .cf-bridge-switch::after {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cf-bridge-toggle input:checked + .cf-bridge-switch::after {
+    transform: translateX(20px);
+  }
+
+  .sort-pills {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+
+  .cf-hand-hint {
+    left: auto;
+    right: 14px;
+    top: calc(100% + 2px);
+  }
+
+  .about-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 720px) {
   .hero {
     padding: 42px 0 20px;
@@ -1836,9 +1976,6 @@ footer {
   }
   .brand-name {
     font-size: 17px;
-  }
-  .update-badge {
-    display: none;
   }
   .views-badge {
     padding: 6px 10px;

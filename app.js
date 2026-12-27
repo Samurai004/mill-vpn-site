@@ -25,6 +25,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const statTotal = document.getElementById('statTotal');
   const viewsBadge = document.getElementById('viewsBadge');
   const viewsCount = document.getElementById('viewsCount');
+  const mobileStatusPlate = document.getElementById('mobileStatusPlate');
+  const headerRight = document.querySelector('.header-right');
+  const themeToggle = document.querySelector('.theme-toggle');
+  const updateBadge = document.getElementById('updateBadge');
+  const cfHandHint = document.getElementById('cfHandHint');
+  const cfBridgeLabel = cfBridgeToggle ? cfBridgeToggle.closest('.cf-bridge-toggle') : null;
+  const mobileStatusQuery = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+
+  let cfHandObserver = null;
+  let cfHandTimer = null;
+  let cfHandDismissed = false;
 
   // Inspector elements
   const inspectInput = document.getElementById('inspectInput');
@@ -35,6 +46,68 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectFile = document.getElementById('inspectFile');
   const manualToggle = document.getElementById('manualToggle');
   const inspectManual = document.getElementById('inspectManual');
+
+  function syncMobileStatusPlacement() {
+    if (!mobileStatusPlate || !headerRight) return;
+
+    if (mobileStatusQuery && mobileStatusQuery.matches) {
+      if (updateBadge && updateBadge.parentElement !== mobileStatusPlate) {
+        mobileStatusPlate.appendChild(updateBadge);
+      }
+      if (viewsBadge && viewsBadge.parentElement !== mobileStatusPlate) {
+        mobileStatusPlate.appendChild(viewsBadge);
+      }
+    } else {
+      if (updateBadge && updateBadge.parentElement !== headerRight) {
+        headerRight.insertBefore(updateBadge, themeToggle || null);
+      }
+      if (viewsBadge && viewsBadge.parentElement !== headerRight) {
+        headerRight.insertBefore(viewsBadge, themeToggle || null);
+      }
+    }
+  }
+
+  if (mobileStatusQuery) {
+    if (mobileStatusQuery.addEventListener) {
+      mobileStatusQuery.addEventListener('change', syncMobileStatusPlacement);
+    } else if (mobileStatusQuery.addListener) {
+      mobileStatusQuery.addListener(syncMobileStatusPlacement);
+    }
+  }
+
+  function showCfHandHint() {
+    if (!cfHandHint || cfHandDismissed) return;
+    cfHandHint.classList.add('is-active');
+    if (cfHandTimer) clearTimeout(cfHandTimer);
+    cfHandTimer = setTimeout(() => {
+      cfHandTimer = null;
+      if (cfHandHint) cfHandHint.classList.remove('is-active');
+    }, 5000);
+  }
+
+  function hideCfHandHint() {
+    if (cfHandTimer) {
+      clearTimeout(cfHandTimer);
+      cfHandTimer = null;
+    }
+    if (cfHandHint) cfHandHint.classList.remove('is-active');
+  }
+
+  function setupCfHandHint() {
+    if (!cfHandHint || !('IntersectionObserver' in window)) return;
+    const target = cfBridgeLabel || cfBridgeToggle;
+    if (!target) return;
+
+    cfHandObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting || cfHandDismissed) return;
+        cfHandObserver.unobserve(entry.target);
+        showCfHandHint();
+      });
+    }, { threshold: 0.6 });
+
+    cfHandObserver.observe(target);
+  }
 
   function cleanupRevealElement(el) {
     if (!el) return;
@@ -299,19 +372,34 @@ document.addEventListener('DOMContentLoaded', () => {
       isFirstVisit = true;
     }
 
-    let value = await counterApiRequest(isFirstVisit);
-    if (value == null) value = await fallbackCounterRequest(isFirstVisit);
+    let value = null;
+    try {
+      const cached = Number(localStorage.getItem(VIEWS_CACHE_KEY));
+      if (Number.isFinite(cached) && cached > 0) value = cached;
+    } catch (e) {}
 
+    let localFallback = null;
     if (value == null) {
+      localFallback = localCounterValue(isFirstVisit);
+      value = localFallback;
+    }
+    showViews(value);
+
+    let fetched = await counterApiRequest(isFirstVisit);
+    if (fetched == null) fetched = await fallbackCounterRequest(isFirstVisit);
+
+    if (fetched == null) {
       try {
         const cached = Number(localStorage.getItem(VIEWS_CACHE_KEY));
-        if (Number.isFinite(cached) && cached > 0) value = cached;
+        if (Number.isFinite(cached) && cached > 0) fetched = cached;
       } catch (e) {}
     }
 
-    if (value == null) {
-      value = localCounterValue(isFirstVisit);
+    if (fetched == null) {
+      fetched = localFallback != null ? localFallback : localCounterValue(isFirstVisit);
     }
+
+    value = fetched;
 
     try {
       localStorage.setItem(VIEWS_CACHE_KEY, String(value));
@@ -746,6 +834,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (cfBridgeToggle) {
     cfBridgeToggle.addEventListener('change', e => {
+      cfHandDismissed = true;
+      hideCfHandHint();
       cfBridgeEnabled = !!e.target.checked;
       renderServers();
       showToast(cfBridgeEnabled ? 'Cloudflare мост включён для WS+TLS' : 'Cloudflare мост выключен');
@@ -1037,7 +1127,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Initial load
+  syncMobileStatusPlacement();
   setupScrollReveal();
+  setupCfHandHint();
   loadServers();
   initViewsCounter();
 });
