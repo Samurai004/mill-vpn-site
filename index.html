@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>document.documentElement.classList.add('js');</script>
   <title>Mill VPN Hub — Живые серверы, Декодер ключей и Расширение</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -79,7 +80,7 @@
   <!-- Hero Section -->
   <section id="hero" class="hero">
     <div class="container hero-container">
-      <div class="hero-content">
+      <div class="hero-content reveal">
         <div class="hero-badge-tag">
           <span class="bolt">⚡</span> Быстро • Безопасно • Анонимно
         </div>
@@ -99,7 +100,7 @@
       </div>
 
       <div class="hero-side">
-        <div class="hero-visual">
+        <div class="hero-visual reveal">
           <div class="visual-glow"></div>
           <svg class="hero-illustration" viewBox="0 0 460 380" fill="none" role="img" aria-label="Защищённый сервер Mill VPN">
             <defs>
@@ -183,7 +184,7 @@
         </div>
 
         <div class="hero-stats">
-          <div class="stat-card">
+          <div class="stat-card reveal">
             <div class="stat-icon blue">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
             </div>
@@ -192,7 +193,7 @@
               <div class="label">Активных серверов</div>
             </div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card reveal">
             <div class="stat-icon purple">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>
             </div>
@@ -201,7 +202,7 @@
               <div class="label">Reality + XTLS-Vision</div>
             </div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card reveal">
             <div class="stat-icon cyan">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="m8.5 12 2.3 2.3L16 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
@@ -219,7 +220,7 @@
   <section id="servers" class="servers-section">
     <div class="container">
       <div class="servers-panel">
-        <div class="section-title-wrap">
+        <div class="section-title-wrap reveal">
           <div class="section-heading">
             <div class="section-icon">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1" fill="currentColor" stroke="none"/><path d="M17 7h2M17 17h2" stroke-linecap="round"/></svg>
@@ -235,7 +236,7 @@
           </div>
         </div>
 
-        <div class="toolbar">
+        <div class="toolbar reveal">
           <div class="search-box">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <input type="text" id="searchInput" class="search-input" placeholder="Поиск по названию или хосту..." />
@@ -252,7 +253,7 @@
         </div>
 
         <!-- VIP Recommendation Banner -->
-        <div class="vip-banner">
+        <div class="vip-banner reveal">
           <div class="vip-banner-content">
             <div class="vip-badge-tag">ВЫБОР MILL VPN</div>
             <h3>Нужна максимальная скорость для YouTube 4K без перегрузок?</h3>
@@ -283,7 +284,7 @@
     <div class="container">
       <div class="inspector-grid">
         <!-- Drop / Manual Input Card -->
-        <div class="card-box">
+        <div class="card-box reveal">
           <div class="card-head">
             <div class="card-icon">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4l9.4-9.4Z" stroke-linejoin="round"/><path d="m16 4 4 4" stroke-linecap="round"/></svg>
@@ -310,7 +311,7 @@
         </div>
 
         <!-- Parsed Result Card -->
-        <div class="card-box result-card-box">
+        <div class="card-box result-card-box reveal">
           <h3>Результат анализа</h3>
           <div class="parsed-result" id="parsedResult">
             <div class="analysis-placeholder">
@@ -324,7 +325,7 @@
         </div>
 
         <!-- About Project Mini Card -->
-        <div class="card-box about-mini-box">
+        <div class="card-box about-mini-box reveal">
           <div class="about-header">
             <span class="info-icon">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg>
@@ -368,7 +369,7 @@
   <!-- About Extension Section -->
   <section id="about" class="about-section">
     <div class="container">
-      <div class="section-title-wrap">
+      <div class="section-title-wrap reveal">
         <div class="section-heading">
           <div class="section-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="m8.5 12 2.3 2.3L16 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -381,21 +382,21 @@
       </div>
 
       <div class="about-grid">
-        <div class="feature-box">
+        <div class="feature-box reveal">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z" stroke-linejoin="round"/><path d="M12 8v5M12 16h.01" stroke-linecap="round"/></svg>
           </div>
           <h4>VLESS + Reality</h4>
           <p>Передовой протокол маскирует VPN-трафик под легитимные TLS-соединения с популярными сайтами (google.com, microsoft.com), делая блокировку невозможной.</p>
         </div>
-        <div class="feature-box">
+        <div class="feature-box reveal">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>
           </div>
           <h4>Анти-QUIC защита</h4>
           <p>Интегрированная блокировка UDP 443 порта предотвращает зависания и чёрные экраны при просмотре 4K видео на YouTube и использовании сервисов Google.</p>
         </div>
-        <div class="feature-box">
+        <div class="feature-box reveal">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.7 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.7-4-9s1.4-6.6 4-9Z"/></svg>
           </div>

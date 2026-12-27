@@ -30,7 +30,6 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 90px;
 }
 
 body {
@@ -74,6 +73,28 @@ a {
 
 [hidden] {
   display: none !important;
+}
+
+/* Anchor offset for sticky header */
+section[id],
+footer[id] {
+  scroll-margin-top: 90px;
+}
+
+/* Scroll reveal */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  html.js .reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 /* Background decoration */
@@ -158,7 +179,7 @@ a {
   color: var(--muted);
   padding: 9px 15px;
   border-radius: 999px;
-  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
   white-space: nowrap;
 }
 
@@ -267,7 +288,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.2s, border-color 0.2s, transform 0.3s;
+  transition: color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
 }
 
 .theme-toggle:hover {
@@ -285,7 +306,7 @@ a {
   border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
   box-shadow: 0 10px 26px rgba(79, 70, 229, 0.38);
   display: inline-flex;
   align-items: center;
@@ -300,6 +321,10 @@ a {
   box-shadow: 0 14px 32px rgba(79, 70, 229, 0.5);
 }
 
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
 .btn-outline {
   background: rgba(13, 22, 48, 0.7);
   border: 1px solid var(--border-strong);
@@ -308,7 +333,7 @@ a {
   border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
-  transition: all 0.2s ease;
+  transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -317,9 +342,14 @@ a {
 }
 
 .btn-outline:hover {
+  transform: translateY(-1px);
   border-color: var(--blue-soft);
   background: rgba(30, 45, 90, 0.55);
   box-shadow: 0 8px 24px rgba(47, 107, 255, 0.16);
+}
+
+.btn-outline:active {
+  transform: scale(0.98);
 }
 
 .btn-small {
@@ -340,12 +370,17 @@ a {
   align-items: center;
   gap: 7px;
   box-shadow: 0 8px 20px rgba(79, 70, 229, 0.34);
-  transition: transform 0.2s, filter 0.2s;
+  transition: transform 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
 }
 
 .btn-gradient:hover {
   transform: translateY(-1px);
   filter: brightness(1.07);
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.42);
+}
+
+.btn-gradient:active {
+  transform: scale(0.98);
 }
 
 /* Hero */
@@ -629,7 +664,7 @@ section {
   border-radius: 12px;
   font-size: 12.5px;
   font-weight: 700;
-  transition: all 0.2s ease;
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
   backdrop-filter: blur(8px);
   display: inline-flex;
   align-items: center;
@@ -638,8 +673,14 @@ section {
 }
 
 .filter-pill:hover {
+  transform: translateY(-1px);
   border-color: var(--blue-soft);
   color: var(--text);
+  box-shadow: 0 4px 14px rgba(47, 107, 255, 0.14);
+}
+
+.filter-pill:active {
+  transform: scale(0.98);
 }
 
 .filter-pill.active {
@@ -647,6 +688,10 @@ section {
   color: #fff;
   border-color: rgba(120, 160, 255, 0.6);
   box-shadow: 0 6px 18px var(--blue-glow);
+}
+
+.filter-pill.active:hover {
+  box-shadow: 0 8px 20px rgba(47, 107, 255, 0.45);
 }
 
 .pill-count {
@@ -703,7 +748,7 @@ section {
 .dropdown-btn svg {
   width: 12px;
   height: 12px;
-  transition: transform 0.2s ease;
+  transition: transform 0.25s ease;
 }
 
 .country-dropdown-wrap.open .dropdown-btn svg {
@@ -813,11 +858,17 @@ section {
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease, transform 0.25s ease;
 }
 
 .cf-bridge-toggle:hover {
+  transform: translateY(-1px);
   border-color: rgba(120, 160, 255, 0.5);
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.08);
+}
+
+.cf-bridge-toggle:active {
+  transform: scale(0.98);
 }
 
 .cf-bridge-toggle input {
@@ -833,7 +884,7 @@ section {
   flex: none;
   border-radius: 999px;
   background: rgba(120, 140, 180, 0.35);
-  transition: background 0.2s, box-shadow 0.2s;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 
 .cf-bridge-switch::after {
@@ -845,7 +896,7 @@ section {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.2s;
+  transition: transform 0.25s ease;
 }
 
 .cf-bridge-toggle input:checked + .cf-bridge-switch {
@@ -1210,7 +1261,7 @@ section {
   border-radius: 10px;
   font-size: 11.5px;
   font-weight: 700;
-  transition: all 0.2s;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
   white-space: nowrap;
   display: inline-flex;
@@ -1221,6 +1272,11 @@ section {
 .copy-vless-btn:hover {
   transform: translateY(-1px);
   filter: brightness(1.08);
+  box-shadow: 0 9px 20px rgba(79, 70, 229, 0.44);
+}
+
+.copy-vless-btn:active {
+  transform: scale(0.98);
 }
 
 /* Multi-select bar */
@@ -1321,7 +1377,7 @@ section {
   gap: 7px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
   flex: 1;
   min-height: 150px;
 }
@@ -1564,7 +1620,7 @@ section {
   display: flex;
   flex-direction: column;
   gap: 13px;
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .feature-box:hover {
@@ -1847,5 +1903,28 @@ footer {
   }
   .server-card {
     padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html.js .reveal,
+  html.js .reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

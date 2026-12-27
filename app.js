@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentSort = 'ping';
   let searchQuery = '';
   let cfBridgeEnabled = false;
+  let revealObserver = null;
+  let revealReducedMotion = false;
 
   const CF_BRIDGE_HOST = 'bridge.millvpn.dpdns.org';
   const CF_BRIDGE_PORT = '443';
@@ -33,6 +35,68 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectFile = document.getElementById('inspectFile');
   const manualToggle = document.getElementById('manualToggle');
   const inspectManual = document.getElementById('inspectManual');
+
+  function cleanupRevealElement(el) {
+    if (!el) return;
+    el.classList.remove('reveal', 'is-visible');
+  }
+
+  function observeReveals(root) {
+    const scope = root || document;
+    const elements = scope.querySelectorAll
+      ? Array.from(scope.querySelectorAll('.reveal:not(.is-visible)'))
+      : [];
+
+    if (scope !== document && scope.classList && scope.classList.contains('reveal') && !scope.classList.contains('is-visible')) {
+      elements.push(scope);
+    }
+
+    if (!revealObserver) {
+      elements.forEach(cleanupRevealElement);
+      return;
+    }
+
+    elements.forEach(el => {
+      if (el.dataset.revealObserved === '1') return;
+      el.dataset.revealObserved = '1';
+      revealObserver.observe(el);
+    });
+  }
+
+  function setupScrollReveal() {
+    revealReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (revealReducedMotion || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal').forEach(cleanupRevealElement);
+      return;
+    }
+
+    revealObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        revealObserver.unobserve(el);
+        el.classList.add('is-visible');
+
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          el.removeEventListener('transitionend', onTransitionEnd);
+          cleanupRevealElement(el);
+        };
+        const onTransitionEnd = event => {
+          if (event.target !== el) return;
+          if (event.propertyName !== 'opacity' && event.propertyName !== 'transform') return;
+          finish();
+        };
+
+        el.addEventListener('transitionend', onTransitionEnd);
+        setTimeout(finish, 800);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
+
+    observeReveals(document);
+  }
 
   const globeIcon = '<svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.7 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.7-4-9s1.4-6.6 4-9Z"/></svg>';
   const chevronIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -579,7 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : (bridgeUnavailable ? [...badges, 'CF Bridge недоступен'] : badges);
 
       return `
-        <div class="server-card" data-id="${escapeHtml(s.id)}">
+        <div class="server-card reveal" data-id="${escapeHtml(s.id)}">
           ${renderServerArt(s)}
           <div class="server-card-inner">
             <div class="server-card-top">
@@ -612,6 +676,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     }).join('');
 
+    observeReveals(serversGrid);
     updateBatchBar();
   }
 
@@ -972,6 +1037,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Initial load
+  setupScrollReveal();
   loadServers();
   initViewsCounter();
 });
