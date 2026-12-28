@@ -12,6 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const CF_BRIDGE_PORT = '443';
   const CF_BRIDGE_SECRET = 'mill-vpn-bridge-secret';
   const THEME_STORAGE_KEY = 'mill-vpn-theme';
+  const HOLIDAY_STORAGE_KEY = 'mill-vpn-holiday-decor';
+  const HOLIDAY_COLORS = ['#ffd166', '#ff7a7a', '#4ade80', '#60a5fa', '#c084fc', '#22d3ee'];
   const SUN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
   const MOON_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8Z"/></svg>';
 
@@ -31,6 +33,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const mobileStatusPlate = document.getElementById('mobileStatusPlate');
   const headerRight = document.querySelector('.header-right');
   const themeToggle = document.querySelector('.theme-toggle');
+  const holidayToggle = document.getElementById('holidayToggle');
+  const holidayGarland = document.getElementById('holidayGarland');
+  const snowCanvas = document.getElementById('snowCanvas');
   const updateBadge = document.getElementById('updateBadge');
   const cfHandHint = document.getElementById('cfHandHint');
   const cfBridgeLabel = cfBridgeToggle ? cfBridgeToggle.closest('.cf-bridge-toggle') : null;
@@ -95,6 +100,249 @@ document.addEventListener('DOMContentLoaded', () => {
         applyTheme(current === 'light' ? 'dark' : 'light', true);
       });
     }
+  }
+
+  const holidayState = {
+    enabled: true,
+    season: false,
+    active: false,
+    bulbs: [],
+    snowCtx: snowCanvas && snowCanvas.getContext ? snowCanvas.getContext('2d') : null,
+    snowFlakes: [],
+    snowRaf: null,
+    snowRunning: false,
+    snowLast: 0,
+    snowWidth: 0,
+    snowHeight: 0,
+    resizeTimer: null
+  };
+
+  function isHolidaySeason(date) {
+    const d = date instanceof Date ? date : new Date();
+    const month = d.getMonth();
+    const day = d.getDate();
+    return (month === 11 && day >= 15) || (month === 0 && day <= 14);
+  }
+
+  function readHolidayPreference() {
+    try {
+      return localStorage.getItem(HOLIDAY_STORAGE_KEY) !== 'off';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function layoutGarland() {
+    if (!holidayGarland) return;
+    const width = Math.max(320, window.innerWidth);
+    const count = Math.max(9, Math.min(34, Math.round(width / 62)));
+
+    while (holidayState.bulbs.length > count) {
+      const bulb = holidayState.bulbs.pop();
+      if (bulb && bulb.parentNode) bulb.parentNode.removeChild(bulb);
+    }
+    while (holidayState.bulbs.length < count) {
+      const bulb = document.createElement('span');
+      bulb.className = 'garland-bulb';
+      holidayGarland.appendChild(bulb);
+      holidayState.bulbs.push(bulb);
+    }
+
+    holidayState.bulbs.forEach((bulb, index) => {
+      const x = ((index + 0.5) / count) * width;
+      const wave = Math.sin(Math.PI * ((x % 48) / 48));
+      const y = 5 + 6.5 * wave;
+      bulb.style.left = `${x.toFixed(1)}px`;
+      bulb.style.top = `${y.toFixed(1)}px`;
+      bulb.style.setProperty('--c', HOLIDAY_COLORS[index % HOLIDAY_COLORS.length]);
+      bulb.style.setProperty('--d', `${((index * 0.17) % 2.4).toFixed(2)}s`);
+    });
+  }
+
+  function snowCountForWidth(width) {
+    if (width < 768) return Math.min(26, Math.max(15, Math.round(width / 22)));
+    return Math.min(64, Math.max(30, Math.round(width / 26)));
+  }
+
+  function createSnowFlakes() {
+    const w = holidayState.snowWidth;
+    const h = holidayState.snowHeight;
+    if (!w || !h) return;
+    const count = snowCountForWidth(w);
+    const flakes = [];
+    for (let i = 0; i < count; i++) {
+      const size = 0.65 + Math.random() * 1.7;
+      flakes.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: size,
+        speed: 0.22 + Math.random() * 0.55 + size * 0.12,
+        drift: (Math.random() - 0.5) * 0.3,
+        wobble: 0.22 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.32 + Math.random() * 0.55
+      });
+    }
+    holidayState.snowFlakes = flakes;
+  }
+
+  function resizeSnow() {
+    if (!snowCanvas || !holidayState.snowCtx) return;
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    holidayState.snowWidth = width;
+    holidayState.snowHeight = height;
+    snowCanvas.width = Math.round(width * dpr);
+    snowCanvas.height = Math.round(height * dpr);
+    snowCanvas.style.width = `${width}px`;
+    snowCanvas.style.height = `${height}px`;
+    holidayState.snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    createSnowFlakes();
+  }
+
+  function renderSnow(step, animate) {
+    const state = holidayState;
+    const ctx = state.snowCtx;
+    if (!ctx) return;
+    const w = state.snowWidth;
+    const h = state.snowHeight;
+    ctx.clearRect(0, 0, w, h);
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+    for (let i = 0; i < state.snowFlakes.length; i++) {
+      const f = state.snowFlakes[i];
+      if (animate) {
+        f.phase += 0.013 * step;
+        f.y += f.speed * step;
+        f.x += (f.drift + Math.sin(f.phase) * f.wobble) * step;
+        if (f.y > h + 8) {
+          f.y = -8;
+          f.x = Math.random() * w;
+        }
+        if (f.x < -10) f.x = w + 10;
+        else if (f.x > w + 10) f.x = -10;
+      }
+
+      const twinkle = 0.82 + 0.18 * Math.sin(f.phase * 0.75);
+      const alpha = Math.min(1, f.alpha * twinkle);
+
+      if (isLight) {
+        ctx.fillStyle = `rgba(125, 211, 252, ${(alpha * 0.38).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 2.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(56, 189, 248, ${(alpha * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(191, 219, 254, ${(alpha * 0.22).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function snowFrame(ts) {
+    if (!holidayState.snowRunning) return;
+    const elapsed = holidayState.snowLast ? ts - holidayState.snowLast : 16.67;
+    const step = Math.min(2.4, Math.max(0.1, elapsed / 16.67));
+    holidayState.snowLast = ts;
+    renderSnow(step, true);
+    holidayState.snowRaf = requestAnimationFrame(snowFrame);
+  }
+
+  function startSnow() {
+    if (!snowCanvas || !holidayState.snowCtx || holidayState.snowRunning) return;
+    resizeSnow();
+    holidayState.snowRunning = true;
+    holidayState.snowLast = performance.now();
+    if (prefersReducedMotion()) {
+      renderSnow(0, false);
+      return;
+    }
+    holidayState.snowRaf = requestAnimationFrame(snowFrame);
+  }
+
+  function stopSnow() {
+    holidayState.snowRunning = false;
+    if (holidayState.snowRaf) {
+      cancelAnimationFrame(holidayState.snowRaf);
+      holidayState.snowRaf = null;
+    }
+    if (holidayState.snowCtx && holidayState.snowWidth && holidayState.snowHeight) {
+      holidayState.snowCtx.clearRect(0, 0, holidayState.snowWidth, holidayState.snowHeight);
+    }
+  }
+
+  function applyHolidayDecor() {
+    const season = holidayState.season;
+    const active = season && holidayState.enabled;
+    holidayState.active = active;
+
+    if (holidayGarland) holidayGarland.hidden = !active;
+    if (snowCanvas) snowCanvas.hidden = !active;
+
+    if (holidayToggle) {
+      holidayToggle.hidden = !season;
+      holidayToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const label = active ? 'Выключить новогодний декор' : 'Включить новогодний декор';
+      holidayToggle.setAttribute('aria-label', label);
+      holidayToggle.setAttribute('title', label);
+    }
+
+    if (active) {
+      layoutGarland();
+      startSnow();
+    } else {
+      stopSnow();
+    }
+  }
+
+  function initHolidayDecor() {
+    holidayState.enabled = readHolidayPreference();
+    holidayState.season = isHolidaySeason();
+
+    if (holidayToggle) {
+      holidayToggle.addEventListener('click', () => {
+        holidayState.enabled = !holidayState.enabled;
+        try {
+          localStorage.setItem(HOLIDAY_STORAGE_KEY, holidayState.enabled ? 'on' : 'off');
+        } catch (e) {}
+        applyHolidayDecor();
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (holidayState.resizeTimer) clearTimeout(holidayState.resizeTimer);
+      holidayState.resizeTimer = setTimeout(() => {
+        holidayState.resizeTimer = null;
+        if (!holidayState.active) return;
+        layoutGarland();
+        resizeSnow();
+        if (prefersReducedMotion()) renderSnow(0, false);
+      }, 150);
+    });
+
+    setInterval(() => {
+      const season = isHolidaySeason();
+      if (season !== holidayState.season) {
+        holidayState.season = season;
+        applyHolidayDecor();
+      }
+    }, 60000);
+
+    applyHolidayDecor();
   }
 
   function syncMobileStatusPlacement() {
@@ -1468,6 +1716,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial load
   initTheme();
+  initHolidayDecor();
   syncMobileStatusPlacement();
   setupScrollReveal();
   setupCfHandHint();
