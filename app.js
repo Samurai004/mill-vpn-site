@@ -594,13 +594,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return null;
   }
 
+  function cacheBustUrl(url) {
+    const separator = url.includes('?') ? '&' : '?';
+    return `${url}${separator}_=${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  }
+
   async function counterApiRequest(isUp) {
     const { workspace, counter, token } = COUNTERAPI_CONFIG;
     if (!workspace || !counter) return null;
     const base = `https://api.counterapi.dev/v2/${encodeURIComponent(workspace)}/${encodeURIComponent(counter)}`;
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const data = await fetchCounterJson(isUp ? `${base}/up` : base, { headers });
+    const data = await fetchCounterJson(cacheBustUrl(isUp ? `${base}/up` : base), { headers });
     return extractCounterNumber(data);
   }
 
@@ -750,7 +755,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const resp = await fetch(isUp ? `${base}/up` : base, { headers, signal: controller.signal, cache: 'no-store' });
+      const targetUrl = cacheBustUrl(isUp ? `${base}/up` : base);
+      const resp = await fetch(targetUrl, { headers, signal: controller.signal, cache: 'no-store' });
       if (!resp.ok) {
         if (!isUp && (resp.status === 404 || resp.status === 410)) return 0;
         return null;
@@ -914,13 +920,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
+      const before = await pollRequestCounter(key, false);
       const incremented = await pollRequestCounter(key, true);
       if (incremented == null) {
         showPollFallback();
         return;
       }
 
-      const counts = await fetchPollCounts();
+      let counts = await fetchPollCounts();
+      if (counts && before != null) {
+        const targetCount = before + 1;
+        for (let attempt = 0; attempt < 6 && (counts[key] || 0) < targetCount; attempt += 1) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const next = await fetchPollCounts();
+          if (next) counts = next;
+        }
+      }
       if (!counts) {
         showPollFallback();
         return;
