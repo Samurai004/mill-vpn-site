@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2027-01-01T15:32:50Z",
+  "updatedAt": "2027-01-01T15:58:55Z",
   "servers": [
     {
-      "id": "us-826",
+      "id": "us-20",
       "name": "США, Hillsboro",
       "country": "США",
       "countryCode": "us",
@@ -11,12 +11,12 @@
       "uuid": "48ff2b70-e180-582f-8866-d9a2edeed5f5",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 14,
+      "ping": 13,
       "status": "Online",
-      "vlessUrl": "vless://48ff2b70-e180-582f-8866-d9a2edeed5f5@15.204.97.216:23576?security=reality&encryption=none&pbk=1y5h2FGWKXTJ9xLPCqPo6Mw7RxoZzh6fGkEQKNxpZ3s&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=fuck.rkn&sid=01#MillVPN-US-01%20[Reality]"
+      "vlessUrl": "vless://48ff2b70-e180-582f-8866-d9a2edeed5f5@15.204.97.216:23576?security=reality&encryption=none&pbk=1y5h2FGWKXTJ9xLPCqPo6Mw7RxoZzh6fGkEQKNxpZ3s&host=%2F%3FTelegram---PLANB_NET---PLANB_NET---PLANB_NET---PLANB_NET&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=fuck.rkn#MillVPN-US-01%20[Reality]"
     },
     {
-      "id": "us-2104",
+      "id": "us-9367",
       "name": "США, Redwood City",
       "country": "США",
       "countryCode": "us",
@@ -25,12 +25,12 @@
       "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 25,
+      "ping": 24,
       "status": "Online",
       "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@172.252.128.43:52014?flow=xtls-rprx-vision&fp=chrome&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-US-02%20[Reality]"
     },
     {
-      "id": "us-7718",
+      "id": "us-173",
       "name": "США, Santa Clara",
       "country": "США",
       "countryCode": "us",
@@ -39,26 +39,26 @@
       "uuid": "fab90bbc-2df3-46b0-8158-9ac95e42e1dc",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 25,
+      "ping": 24,
       "status": "Online",
       "vlessUrl": "vless://fab90bbc-2df3-46b0-8158-9ac95e42e1dc@149.28.205.254:22639?telegram=%40GozargahAzad%2C%40GozargahAzad%2C%40GozargahAzad%2C%40GozargahAzad%2C%40GozargahAzad%2C%40GozargahAzad%2C%40GozargahAzad&security=reality&type=tcp&sni=www.paypal.com&fp=chrome&flow=xtls-rprx-vision&pbk=i8Sv_DqNG1uggYNsarul2AzC2SCgjAVlbgd-oppLMXM#MillVPN-US-03%20[Reality]"
     },
     {
-      "id": "us-2481",
-      "name": "США, Лос-Анджелес",
+      "id": "us-6497",
+      "name": "США, Даллас",
       "country": "США",
       "countryCode": "us",
-      "host": "188.208.51.7",
-      "port": 52014,
-      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
+      "host": "23.238.110.6",
+      "port": 443,
+      "uuid": "052ff513-0ecd-42cd-b724-190fb42c67b4",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 30,
+      "ping": 31,
       "status": "Online",
-      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@188.208.51.7:52014?flow=xtls-rprx-vision&fp=chrome&path=%2F&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-US-04%20[Reality]"
+      "vlessUrl": "vless://052ff513-0ecd-42cd-b724-190fb42c67b4@23.238.110.6:443?flow=xtls-rprx-vision&fp=chrome&pbk=1_CSS7nA3U8kSSv58ByLZ00QiWviEabgHdH6KpjwBTs&security=reality&sid=b53f8b8c&sni=apple.com&type=tcp#MillVPN-US-04%20[Reality]"
     },
     {
-      "id": "gb-5117",
+      "id": "gb-2582",
       "name": "Великобритания, City of London",
       "country": "Великобритания",
       "countryCode": "gb",
@@ -69,10 +69,10 @@
       "security": "reality",
       "ping": 31,
       "status": "Online",
-      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@176.126.192.16:52014?flow=xtls-rprx-vision&fp=chrome&host=cloudflare.com&path=%2F&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-UK-01%20[Reality]"
+      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@176.126.192.16:52014?security=reality&type=tcp&sni=cloudflare.com&fp=chrome&flow=xtls-rprx-vision&sid=d4b7e8c1a9f2b3e5&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s#MillVPN-UK-01%20[Reality]"
     },
     {
-      "id": "gb-9894",
+      "id": "gb-9488",
       "name": "Великобритания, City of London #2",
       "country": "Великобритания",
       "countryCode": "gb",
@@ -86,7 +86,7 @@
       "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@176.126.194.16:52014?flow=xtls-rprx-vision&fp=chrome&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-UK-02%20[Reality]"
     },
     {
-      "id": "us-9339",
+      "id": "us-2225",
       "name": "США, Redondo Beach",
       "country": "США",
       "countryCode": "us",
@@ -95,26 +95,54 @@
       "uuid": "07a4351f-f5c8-4739-b70a-f76c08c9c9a0",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 31,
+      "ping": 32,
       "status": "Online",
       "vlessUrl": "vless://07a4351f-f5c8-4739-b70a-f76c08c9c9a0@38.145.220.193:443?security=reality&encryption=none&pbk=vVI2d7f6Kor_qq5G9dj9Mgl3uzN0aN9EVndPbP3y5GY&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.cloudflare.com&sid=446efed1ff571486#MillVPN-US-05%20[Reality]"
     },
     {
-      "id": "us-7656",
-      "name": "США, Даллас",
+      "id": "us-7130",
+      "name": "США, Redwood City #2",
       "country": "США",
       "countryCode": "us",
-      "host": "23.238.110.6",
-      "port": 443,
-      "uuid": "052ff513-0ecd-42cd-b724-190fb42c67b4",
+      "host": "45.43.206.151",
+      "port": 52014,
+      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
       "transport": "tcp / Reality",
       "security": "reality",
       "ping": 32,
       "status": "Online",
-      "vlessUrl": "vless://052ff513-0ecd-42cd-b724-190fb42c67b4@23.238.110.6:443?flow=xtls-rprx-vision&fp=chrome&pbk=1_CSS7nA3U8kSSv58ByLZ00QiWviEabgHdH6KpjwBTs&security=reality&sid=b53f8b8c&sni=apple.com&type=tcp#MillVPN-US-06%20[Reality]"
+      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@45.43.206.151:52014?security=reality&type=tcp&sni=cloudflare.com&fp=chrome&flow=xtls-rprx-vision&sid=d4b7e8c1a9f2b3e5&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s#MillVPN-US-06%20[Reality]"
     },
     {
-      "id": "us-930",
+      "id": "us-6039",
+      "name": "США, Redwood City #3",
+      "country": "США",
+      "countryCode": "us",
+      "host": "45.43.206.160",
+      "port": 52014,
+      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
+      "transport": "tcp / Reality",
+      "security": "reality",
+      "ping": 32,
+      "status": "Online",
+      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@45.43.206.160:52014?security=reality&encryption=none&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&host=cloudflare.com&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=cloudflare.com&sid=d4b7e8c1a9f2b3e5#MillVPN-US-07%20[Reality]"
+    },
+    {
+      "id": "us-593",
+      "name": "США, Лос-Анджелес",
+      "country": "США",
+      "countryCode": "us",
+      "host": "188.208.51.7",
+      "port": 52014,
+      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
+      "transport": "tcp / Reality",
+      "security": "reality",
+      "ping": 33,
+      "status": "Online",
+      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@188.208.51.7:52014?flow=xtls-rprx-vision&fp=chrome&path=%2F&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-US-08%20[Reality]"
+    },
+    {
+      "id": "us-8028",
       "name": "США, Лос-Анджелес #2",
       "country": "США",
       "countryCode": "us",
@@ -123,26 +151,12 @@
       "uuid": "4bd9a50d-204f-4df6-a8a8-120f4c4d0e61",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 34,
+      "ping": 35,
       "status": "Online",
-      "vlessUrl": "vless://4bd9a50d-204f-4df6-a8a8-120f4c4d0e61@195.123.240.202:443?security=reality&encryption=none&pbk=aHhylDmJKn--tWe46ToBKG37oQcAIkK1LEqMUv271ls&host=%2F%3FTelegram---PLANB_NET---PLANB_NET---PLANB_NET---PLANB_NET&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.ubuntu.com&sid=b62a206e928f79e5#MillVPN-US-07%20[Reality]"
+      "vlessUrl": "vless://4bd9a50d-204f-4df6-a8a8-120f4c4d0e61@195.123.240.202:443?security=reality&encryption=none&pbk=aHhylDmJKn--tWe46ToBKG37oQcAIkK1LEqMUv271ls&host=%2F%3FTelegram---PLANB_NET---PLANB_NET---PLANB_NET---PLANB_NET&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.ubuntu.com&sid=b62a206e928f79e5#MillVPN-US-09%20[Reality]"
     },
     {
-      "id": "us-775",
-      "name": "США, Redwood City #2",
-      "country": "США",
-      "countryCode": "us",
-      "host": "45.43.206.160",
-      "port": 52014,
-      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
-      "transport": "tcp / Reality",
-      "security": "reality",
-      "ping": 34,
-      "status": "Online",
-      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@45.43.206.160:52014?security=reality&encryption=none&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&host=cloudflare.com&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=cloudflare.com&sid=d4b7e8c1a9f2b3e5#MillVPN-US-08%20[Reality]"
-    },
-    {
-      "id": "us-1057",
+      "id": "us-8324",
       "name": "США, Лос-Анджелес #3",
       "country": "США",
       "countryCode": "us",
@@ -151,27 +165,13 @@
       "uuid": "8e034402-8c46-486f-97fd-51d90b1e1fdd",
       "transport": "tcp / Reality",
       "security": "reality",
-      "ping": 37,
+      "ping": 36,
       "status": "Online",
-      "vlessUrl": "vless://8e034402-8c46-486f-97fd-51d90b1e1fdd@38.246.235.82:2053?security=reality&flow=xtls-rprx-vision&pbk=W43MrIotT8mjxafOuCParPf_eScQl4yBhHLo7eYhFVE&sid=f8296be629de3832&fp=chrome&sni=www.microsoft.com&type=tcp&host=www.microsoft.com&path=%2F#MillVPN-US-09%20[Reality]"
+      "vlessUrl": "vless://8e034402-8c46-486f-97fd-51d90b1e1fdd@38.246.235.82:2053?security=reality&flow=xtls-rprx-vision&pbk=W43MrIotT8mjxafOuCParPf_eScQl4yBhHLo7eYhFVE&sid=f8296be629de3832&fp=chrome&sni=www.microsoft.com&type=tcp&host=www.microsoft.com&path=%2F#MillVPN-US-10%20[Reality]"
     },
     {
-      "id": "us-4587",
+      "id": "us-4700",
       "name": "США, Даллас #2",
-      "country": "США",
-      "countryCode": "us",
-      "host": "173.232.182.16",
-      "port": 52014,
-      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
-      "transport": "tcp / Reality",
-      "security": "reality",
-      "ping": 45,
-      "status": "Online",
-      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@173.232.182.16:52014?security=reality&encryption=none&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&type=tcp&flow=xtls-rprx-vision&sni=cloudflare.com&sid=d4b7e8c1a9f2b3e5&fp=chrome#MillVPN-US-10%20[Reality]"
-    },
-    {
-      "id": "us-6551",
-      "name": "США, Даллас #3",
       "country": "США",
       "countryCode": "us",
       "host": "173.232.182.106",
@@ -184,35 +184,21 @@
       "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@173.232.182.106:52014?flow=xtls-rprx-vision&fp=chrome&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&security=reality&sid=d4b7e8c1a9f2b3e5&sni=cloudflare.com&type=tcp#MillVPN-US-11%20[Reality]"
     },
     {
-      "id": "ee-6791",
-      "name": "Эстония, Таллин",
-      "country": "Эстония",
-      "countryCode": "ee",
-      "host": "98.142.251.115",
-      "port": 443,
-      "uuid": "2beff321-b4f8-43f9-ad90-a78833749406",
+      "id": "us-3932",
+      "name": "США, Даллас #3",
+      "country": "США",
+      "countryCode": "us",
+      "host": "173.232.182.16",
+      "port": 52014,
+      "uuid": "652c1a22-1b2a-42f0-8b01-16de5ca99da3",
       "transport": "tcp / Reality",
       "security": "reality",
       "ping": 45,
       "status": "Online",
-      "vlessUrl": "vless://2beff321-b4f8-43f9-ad90-a78833749406@98.142.251.115:443?security=reality&encryption=none&pbk=ZvC8yC7lAmp7WPwUhcy6LLauM8O-gMmUpBh6kJQO8QA&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.ubuntu.com&sid=f7f234377cf6af72#MillVPN-EE-01%20[Reality]"
+      "vlessUrl": "vless://652c1a22-1b2a-42f0-8b01-16de5ca99da3@173.232.182.16:52014?security=reality&encryption=none&pbk=JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s&type=tcp&flow=xtls-rprx-vision&sni=cloudflare.com&sid=d4b7e8c1a9f2b3e5&fp=chrome#MillVPN-US-12%20[Reality]"
     },
     {
-      "id": "us-3826",
-      "name": "США, Чикаго",
-      "country": "США",
-      "countryCode": "us",
-      "host": "195.211.98.43",
-      "port": 443,
-      "uuid": "1b4b11d5-4c2d-4533-9a55-636757cdee94",
-      "transport": "tcp / Reality",
-      "security": "reality",
-      "ping": 47,
-      "status": "Online",
-      "vlessUrl": "vless://1b4b11d5-4c2d-4533-9a55-636757cdee94@195.211.98.43:443?security=reality&encryption=none&pbk=xPnpkXu5qfwIArlHKvJsqKJnGdGbJK1tT2GzWMyLohA&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=www.cloudflare.com&sid=9c56fddf237e8eaf#MillVPN-US-12%20[Reality]"
-    },
-    {
-      "id": "ca-7766",
+      "id": "ca-2162",
       "name": "Канада, Монреаль",
       "country": "Канада",
       "countryCode": "ca",
@@ -221,37 +207,9 @@
       "uuid": "f08dd7d5-13d4-4bfa-9796-248feb4d1796",
       "transport": "ws / TLS",
       "security": "tls",
-      "ping": 68,
+      "ping": 70,
       "status": "Online",
-      "vlessUrl": "vless://f08dd7d5-13d4-4bfa-9796-248feb4d1796@aws21-d83b.ir-learn.com:443?path=%2FCpanel%2FApi%2FLogs%2Fkey%3D42hmzzz2v1kyfm8bfyhl8vmo8g4969y3upt3qkqvxzbv7lots91lap980apo24b2&security=tls&alpn=http%2F1.1&encryption=none&host=aws21-d83b.ir-learn.com&fp=chrome&type=ws&sni=aws21-d83b.ir-learn.com#MillVPN-CA-01%20[WS-TLS]"
-    },
-    {
-      "id": "gb-3037",
-      "name": "Великобритания, Лондон",
-      "country": "Великобритания",
-      "countryCode": "gb",
-      "host": "aws22-55f9.ir-learn.com",
-      "port": 443,
-      "uuid": "dc928b4f-eb57-4323-922f-431402cfb5b6",
-      "transport": "ws / TLS",
-      "security": "tls",
-      "ping": 142,
-      "status": "Online",
-      "vlessUrl": "vless://dc928b4f-eb57-4323-922f-431402cfb5b6@aws22-55f9.ir-learn.com:443?path=%2FCpanel%2FApi%2FLogs%2Fkey%3Dkpstb9kellqitkw6ozatix4tljfm503fbha83r6ei3jcc7me00zz1p285s2kphdj&security=tls&alpn=http%2F1.1&encryption=none&fp=chrome&type=ws&sni=aws22-55f9.ir-learn.com&host=aws22-55f9.ir-learn.com#MillVPN-UK-01%20[WS-TLS]"
-    },
-    {
-      "id": "ie-1968",
-      "name": "Ирландия, Дублин",
-      "country": "Ирландия",
-      "countryCode": "ie",
-      "host": "aws23-5f99.ir-learn.com",
-      "port": 443,
-      "uuid": "8ebb90ec-bc3e-4a67-b230-040cb9fd2229",
-      "transport": "ws / TLS",
-      "security": "tls",
-      "ping": 143,
-      "status": "Online",
-      "vlessUrl": "vless://8ebb90ec-bc3e-4a67-b230-040cb9fd2229@aws23-5f99.ir-learn.com:443?path=%2FCpanel%2FApi%2FLogs%2Fkey%3Dzeycbuposcufu3uki6vctw6uicg7idwpngkik274sbbbs2jbrfsxp5mg3kp4txzu&security=tls&alpn=http%2F1.1&encryption=none&fp=chrome&type=ws&sni=aws23-5f99.ir-learn.com&host=aws23-5f99.ir-learn.com#MillVPN-IE-01%20[WS-TLS]"
+      "vlessUrl": "vless://f08dd7d5-13d4-4bfa-9796-248feb4d1796@aws21-d83b.ir-learn.com:443?path=%2FCpanel%2FApi%2FLogs%2Fkey%3D42hmzzz2v1kyfm8bfyhl8vmo8g4969y3upt3qkqvxzbv7lots91lap980apo24b2&security=tls&alpn=http%2F1.1&encryption=none&fp=chrome&type=ws&sni=aws21-d83b.ir-learn.com&host=aws21-d83b.ir-learn.com#MillVPN-CA-01%20[WS-TLS]"
     }
   ]
 }
